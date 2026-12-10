@@ -28,13 +28,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** Reproductor con control remoto: OK abre la barra (modo A) o la grilla (modo B). */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
 class PlayerScreenTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()

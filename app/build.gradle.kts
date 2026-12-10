@@ -40,7 +40,11 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.maxHeapSize = "3g"
-            System.getProperty("kb.screenshots")?.let { test.systemProperty("kb.screenshots", it) }
+            // Las capturas necesitan el render nativo de Robolectric; sólo se activa al pedirlas.
+            System.getProperty("kb.screenshots")?.let {
+                test.systemProperty("kb.screenshots", it)
+                test.systemProperty("robolectric.graphicsMode", "NATIVE")
+            }
             test.testLogging { showStandardStreams = true }
         }
     }
