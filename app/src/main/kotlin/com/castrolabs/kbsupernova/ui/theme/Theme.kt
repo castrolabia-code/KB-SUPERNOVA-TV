@@ -1,6 +1,7 @@
 package com.castrolabs.kbsupernova.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -68,5 +69,7 @@ private val KbTypography = Typography(
 
 @Composable
 fun KbTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = KbColorScheme, typography = KbTypography, content = content)
+    CompositionLocalProvider(LocalKbLayout provides currentKbLayout()) {
+        MaterialTheme(colorScheme = KbColorScheme, typography = KbTypography, content = content)
+    }
 }

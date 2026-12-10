@@ -1,5 +1,7 @@
 package com.castrolabs.kbsupernova.ui.settings
 
+import androidx.compose.foundation.layout.FlowRow
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -81,23 +83,26 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory
     val total by vm.total.collectAsStateWithLifecycle()
     val history by produceState(emptyList<SyncResult>(), latest) { value = vm.history() }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    val layout = LocalKbLayout.current
+    LaunchedEffect(Unit) { if (!layout.touch) runCatching { first.requestFocus() } }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
 
     LazyColumn(
         Modifier.fillMaxSize().background(KbColors.BackdropGradient).testTag("settings"),
-        contentPadding = PaddingValues(horizontal = 72.dp, vertical = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        contentPadding = if (layout.compact) PaddingValues(horizontal = 12.dp, vertical = 14.dp) else PaddingValues(horizontal = 72.dp, vertical = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(if (layout.compact) 12.dp else 22.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Configuración", style = MaterialTheme.typography.displaySmall, color = KbColors.TextPrimary, modifier = Modifier.weight(1f))
-                KbButton("Volver", onBack, icon = "←")
+                if (layout.compact) KbButton("Volver", onBack, icon = "←", iconOnly = true, modifier = Modifier.padding(end = 12.dp))
+                Text("Configuración", style = if (layout.compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                    color = KbColors.TextPrimary, modifier = Modifier.weight(1f))
+                if (!layout.compact) KbButton("Volver", onBack, icon = "←")
             }
         }
         item {
             Card("Modo de navegación durante la reproducción") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     NavigationMode.entries.forEachIndexed { i, mode ->
                         KbButton(
                             mode.label, { vm.setMode(mode) }, selected = settings.navigationMode == mode,
@@ -111,7 +116,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory
         item {
             Card("Catálogo") {
                 Text("$total canales activos · actualización automática una vez al mes", color = KbColors.TextPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     KbButton(if (syncing) "Actualizando…" else "Actualizar ahora", { if (!syncing) vm.syncNow() }, icon = "↻",
                         modifier = Modifier.testTag("sync-now"))
                     KbButton(
@@ -158,7 +163,7 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory
         }
         item {
             Card("Guía de programación (EPG)") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     KbButton("Activada", { vm.setEpg(true) }, selected = settings.epgEnabled)
                     KbButton("Desactivada", { vm.setEpg(false) }, selected = !settings.epgEnabled)
                 }
@@ -187,11 +192,12 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory
 
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {
+    val compact = LocalKbLayout.current.compact
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(KbColors.Surface.copy(alpha = 0.7f)).padding(26.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(KbColors.Surface.copy(alpha = 0.7f)).padding(if (compact) 16.dp else 26.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
+        Text(title, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
         content()
     }
 }

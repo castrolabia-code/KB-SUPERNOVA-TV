@@ -1,6 +1,7 @@
 # KB SUPERNOVA TV
 
-App nativa de TV en vivo para **Android TV / Google TV**, desarrollada por **Castro Labs**.
+App nativa de TV en vivo para **Android TV / Google TV** y **celulares/tablets Android**
+(vertical y horizontal), desarrollada por **Castro Labs**.
 Reúne canales de acceso abierto publicados por el proyecto comunitario
 [iptv-org](https://github.com/iptv-org/iptv), priorizando Argentina, con diagnóstico
 honesto del estado de cada señal.
@@ -17,6 +18,14 @@ honesto del estado de cada señal.
 | Reproductor + barra (Modo A) | Reproductor + grilla (Modo B) |
 |---|---|
 | ![](docs/capturas/player_bar.png) | ![](docs/capturas/player_grid.png) |
+
+**En el celular (vertical y horizontal):**
+
+| Inicio | Reproductor | Guía |
+|---|---|---|
+| <img src="docs/capturas/phone_home.png" width="240"> | <img src="docs/capturas/phone_player.png" width="240"> | <img src="docs/capturas/phone_guide.png" width="240"> |
+
+![](docs/capturas/phone_landscape_bar.png)
 
 *Capturas generadas con Robolectric (render nativo de Compose) en el entorno de CI, no en un
 televisor. Los logos aparecen como iniciales porque ese entorno no tiene acceso a sus servidores.*
@@ -59,6 +68,15 @@ televisor. Los logos aparecen como iniciales porque ese entorno no tiene acceso 
   80 MB, nunca inventa programación.
 - **Control remoto**: flechas, OK, Atrás, Play/Pausa, Canal ±, Info/Menú, Guía y teclas
   numéricas (sintonía directa por número). No requiere pantalla táctil.
+- **Celulares y tablets**: la misma APK detecta si corre en un televisor o en un dispositivo
+  táctil.
+  - En celular, el diseño pasa a una columna con márgenes chicos, botones de sólo ícono y
+    secciones de la guía en una fila deslizable.
+  - Tocar abre un canal; mantener presionado lo agrega o quita de favoritos.
+  - Reproductor en **vertical**: video 16:9 arriba; debajo, datos del canal, acciones y la
+    lista de canales para cambiar con un toque. El botón ⛶ pasa a pantalla completa.
+  - Reproductor en **horizontal**: video a pantalla completa sin barras del sistema; un toque
+    muestra la barra (Modo A) o la grilla (Modo B).
 
 ## Arquitectura
 
@@ -95,6 +113,11 @@ La APK queda en `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions
 (`.github/workflows/android.yml`) corre las pruebas, compila la APK debug y la publica como
 artefacto **kb-supernova-tv-debug-apk** en cada push.
 
+## Instalar en un celular Android
+
+Descargar la APK en el celular, abrirla y permitir *instalar apps desconocidas* para el
+navegador o el gestor de archivos cuando Android lo pida.
+
 ## Instalar en Android TV / Google TV
 
 1. En el televisor: *Configuración → Sistema → Acerca de* → pulsar 7 veces *Compilación* para
@@ -113,7 +136,7 @@ Alternativa sin computadora: subir la APK a la nube, abrirla con una app de arch
 (p. ej. "Downloader" o "File Commander") y permitir *instalar apps desconocidas* para esa app.
 La app aparece en la fila de aplicaciones con su banner.
 
-## Pruebas (43, todas pasan)
+## Pruebas (48, todas pasan)
 
 - `core:iptv` (22): importación M3U (atributos, comas, BOM, límites, EXTVLCOPT, x-tvg-url),
   normalización, duplicados y exclusión de adultos, importador con fuentes caídas, sonda HLS
@@ -123,13 +146,16 @@ La app aparece en la fila de aplicaciones con su banner.
 - `app` (9): mapeo de errores del reproductor y política de reintentos, navegación con control
   remoto (foco inicial, ◀▶▲▼, pivote de filas), integración con el catálogo real incluido,
   reproductor en Modo A y Modo B (apertura con OK, foco en el canal actual, Atrás).
+- `app`, celular (5): toque y toque prolongado en botones y tarjetas, inicio/guía/configuración/
+  favoritos en 411×891 dp, reproductor vertical (lista de canales, pantalla completa) y
+  horizontal (un toque abre la barra, tocar un canal lo sintoniza).
 
 Las pruebas de UI corren en la JVM con Robolectric; **no** reemplazan una prueba en un
 televisor físico.
 
 ## Limitaciones conocidas
 
-- **No se probó en un televisor físico ni en emulador** (el entorno de desarrollo no tiene
+- **No se probó en un televisor ni en un celular físico, ni en emulador** (el entorno de desarrollo no tiene
   aceleración por hardware). La UI se verificó con pruebas Robolectric y capturas.
 - **0 canales verificados durante el desarrollo**: el entorno de compilación no tiene acceso a
   los servidores de streaming. El estado real se obtiene en el dispositivo (diagnóstico

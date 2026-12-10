@@ -2,6 +2,7 @@ package com.castrolabs.kbsupernova.ui.nav
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -34,7 +35,7 @@ object Routes {
 @Composable
 fun KbNavHost() {
     val nav = rememberNavController()
-    NavHost(nav, startDestination = Routes.INTRO, modifier = Modifier.fillMaxSize().background(KbColors.Background)) {
+    NavHost(nav, startDestination = Routes.INTRO, modifier = Modifier.fillMaxSize().background(KbColors.Background).safeDrawingPadding()) {
         composable(Routes.INTRO) {
             IntroScreen(onFinished = {
                 nav.navigate(Routes.HOME) { popUpTo(Routes.INTRO) { inclusive = true } }

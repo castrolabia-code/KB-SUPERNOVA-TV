@@ -1,5 +1,7 @@
 package com.castrolabs.kbsupernova.ui.components
 
+import androidx.compose.ui.text.style.TextOverflow
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,19 +33,22 @@ fun SectionRow(
     trailing: (@Composable () -> Unit)? = null,
     firstItemModifier: Modifier = Modifier,
 ) {
+    val layout = LocalKbLayout.current
     Column(modifier.testTag("row:$title")) {
         Row(
-            Modifier.padding(start = 58.dp, bottom = 10.dp),
+            Modifier.padding(start = layout.hPad, end = layout.hPad, bottom = if (layout.compact) 4.dp else 10.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
+            Text(title, style = if (layout.compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                color = KbColors.TextPrimary, maxLines = 1)
             Text("${channels.size}", style = MaterialTheme.typography.labelLarge, color = KbColors.TextMuted)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = KbColors.TextMuted)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = KbColors.TextMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 58.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(horizontal = layout.hPad, vertical = if (layout.compact) 8.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(layout.cardSpacing),
         ) {
             itemsIndexed(channels, key = { _, c -> c.key }) { index, channel ->
                 ChannelCard(

@@ -1,8 +1,10 @@
 package com.castrolabs.kbsupernova.ui.favorites
 
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,23 +64,34 @@ class FavoritesViewModel(private val graph: DataGraph, private val queue: Playba
 @Composable
 fun FavoritesScreen(onBack: () -> Unit, onPlay: (String) -> Unit, vm: FavoritesViewModel = viewModel(factory = FavoritesViewModel.Factory)) {
     val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val layout = LocalKbLayout.current
     LazyColumn(
         Modifier.fillMaxSize().background(KbColors.BackdropGradient).testTag("favorites"),
-        contentPadding = PaddingValues(horizontal = 72.dp, vertical = 36.dp),
+        contentPadding = if (layout.compact) PaddingValues(horizontal = 12.dp, vertical = 14.dp) else PaddingValues(horizontal = 72.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Mis favoritos", style = MaterialTheme.typography.displaySmall, color = KbColors.TextPrimary, modifier = Modifier.weight(1f))
-                KbButton("Volver", onBack, icon = "←")
+                if (layout.compact) KbButton("Volver", onBack, icon = "←", iconOnly = true, modifier = Modifier.padding(end = 12.dp))
+                Text("Mis favoritos", style = if (layout.compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
+                    color = KbColors.TextPrimary, modifier = Modifier.weight(1f))
+                if (!layout.compact) KbButton("Volver", onBack, icon = "←")
             }
             Text("Usá ▲ ▼ para cambiar el orden. El orden se refleja en la pantalla principal.", color = KbColors.TextSecondary,
                 modifier = Modifier.padding(top = 8.dp))
         }
         if (favorites.isEmpty()) item {
-            Text("Todavía no agregaste favoritos. Mantené presionado OK sobre un canal para agregarlo.", color = KbColors.TextSecondary)
+            Text(
+                if (layout.touch) "Todavía no agregaste favoritos. Mantené presionado un canal para agregarlo."
+                else "Todavía no agregaste favoritos. Mantené presionado OK sobre un canal para agregarlo.",
+                color = KbColors.TextSecondary,
+            )
         }
         itemsIndexed(favorites, key = { _, c -> c.key }) { i, c ->
+            if (layout.compact) {
+                CompactFavorite(i, c, onPlay = { vm.prepareQueue(); onPlay(c.key) }, onMove = { d -> vm.move(c, d) }, onRemove = { vm.remove(c) })
+                return@itemsIndexed
+            }
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(KbColors.Surface.copy(alpha = 0.7f)).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -96,6 +109,31 @@ fun FavoritesScreen(onBack: () -> Unit, onPlay: (String) -> Unit, vm: FavoritesV
                 KbButton("Bajar", { vm.move(c, 1) }, icon = "▼")
                 KbButton("Quitar", { vm.remove(c) }, icon = "✕")
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactFavorite(index: Int, c: Channel, onPlay: () -> Unit, onMove: (Int) -> Unit, onRemove: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(KbColors.Surface.copy(alpha = 0.7f)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${index + 1}", style = MaterialTheme.typography.titleMedium, color = KbColors.TextMuted)
+            Box(Modifier.width(84.dp).height(48.dp).clip(RoundedCornerShape(8.dp)).background(KbColors.SurfaceHigh)) {
+                ChannelLogo(c, Modifier.fillMaxSize().padding(6.dp), requestSizePx = 168)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(c.name, style = MaterialTheme.typography.titleMedium, color = KbColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                StatusChip(c.status)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KbButton("Ver", onPlay, icon = "▶")
+            KbButton("Subir", { onMove(-1) }, icon = "▲", iconOnly = true, modifier = Modifier.testTag("up:${c.key}"))
+            KbButton("Bajar", { onMove(1) }, icon = "▼", iconOnly = true)
+            KbButton("Quitar", onRemove, icon = "✕", iconOnly = true)
         }
     }
 }

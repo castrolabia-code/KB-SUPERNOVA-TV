@@ -1,5 +1,7 @@
 package com.castrolabs.kbsupernova.ui.grid
 
+import androidx.compose.foundation.lazy.LazyRow
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -148,6 +150,62 @@ fun GridScreen(
         }
     }
 
+    val guideList: @Composable (Modifier) -> Unit = { mod ->
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = mod.testTag("guide-list"),
+        ) {
+            items(channels, key = { it.key }) { c ->
+                GuideRow(
+                    channel = c,
+                    programmes = c.tvgId?.substringBefore('@')?.lowercase()?.let { programmes[it] },
+                    isFavorite = c.key in favorites,
+                    onClick = { vm.prepareQueue(channels); onPlay(c.key) },
+                    onLongClick = { vm.toggleFavorite(c) },
+                )
+            }
+            if (channels.isEmpty()) item {
+                Text(
+                    if (section == "favorites") "Todavía no hay favoritos." else "No hay canales en esta sección.",
+                    color = KbColors.TextSecondary, modifier = Modifier.padding(24.dp),
+                )
+            }
+        }
+    }
+
+    if (LocalKbLayout.current.compact) {
+        // Celular: encabezado, búsqueda y secciones en una fila deslizable; la lista ocupa el resto.
+        Column(Modifier.fillMaxSize().background(KbColors.BackdropGradient)) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                KbButton("Volver", onBack, icon = "←", iconOnly = true)
+                Text("Guía", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary, modifier = Modifier.weight(1f))
+                Text("${channels.size} canales", color = KbColors.TextMuted, style = MaterialTheme.typography.labelLarge)
+            }
+            SearchField(query, onChange = { vm.query.value = it }, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp))
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(GridSections, key = { it.id }) { s ->
+                    KbButton(
+                        s.label,
+                        onClick = { vm.query.value = ""; vm.section.value = s.id },
+                        selected = s.id == section && query.isBlank(),
+                        modifier = Modifier.testTag("section:${s.id}"),
+                    )
+                }
+            }
+            guideList(Modifier.fillMaxSize().padding(horizontal = 12.dp))
+        }
+        return
+    }
+
     Row(Modifier.fillMaxSize().background(KbColors.BackdropGradient)) {
         Column(
             Modifier.fillMaxHeight().width(240.dp).background(KbColors.BackgroundElevated).padding(vertical = 28.dp, horizontal = 18.dp),
@@ -171,28 +229,7 @@ fun GridScreen(
                 Text("${channels.size} canales", color = KbColors.TextMuted, style = MaterialTheme.typography.labelLarge)
                 KbButton("Volver", onBack, icon = "←")
             }
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize().testTag("guide-list"),
-            ) {
-                items(channels, key = { it.key }) { c ->
-                    GuideRow(
-                        channel = c,
-                        programmes = c.tvgId?.substringBefore('@')?.lowercase()?.let { programmes[it] },
-                        isFavorite = c.key in favorites,
-                        onClick = { vm.prepareQueue(channels); onPlay(c.key) },
-                        onLongClick = { vm.toggleFavorite(c) },
-                    )
-                }
-                if (channels.isEmpty()) item {
-                    Text(
-                        if (section == "favorites") "Todavía no hay favoritos." else "No hay canales en esta sección.",
-                        color = KbColors.TextSecondary, modifier = Modifier.padding(24.dp),
-                    )
-                }
-            }
+            guideList(Modifier.fillMaxSize())
         }
     }
 }
@@ -207,15 +244,16 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
             .then(if (focused) Modifier.background(KbColors.ElectricBlue.copy(alpha = 0.12f)) else Modifier)
             .padding(horizontal = 22.dp, vertical = 12.dp),
     ) {
+        val compact = LocalKbLayout.current.compact
         BasicTextField(
             value = value,
             onValueChange = { onChange(it.take(60)) },
             singleLine = true,
-            textStyle = TextStyle(color = KbColors.TextPrimary, fontSize = 18.sp),
+            textStyle = TextStyle(color = KbColors.TextPrimary, fontSize = if (compact) 16.sp else 18.sp),
             cursorBrush = SolidColor(KbColors.ElectricBlue),
             modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("search"),
             decorationBox = { inner ->
-                if (value.isEmpty()) Text("🔍  Buscar canal por nombre…", color = KbColors.TextMuted, fontSize = 18.sp)
+                if (value.isEmpty()) Text("🔍  Buscar canal por nombre…", color = KbColors.TextMuted, fontSize = if (compact) 16.sp else 18.sp)
                 inner()
             },
         )

@@ -1,5 +1,7 @@
 package com.castrolabs.kbsupernova.ui.grid
 
+import com.castrolabs.kbsupernova.ui.theme.touchClick
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,10 +51,11 @@ fun GuideRow(
     isCurrent: Boolean = false,
     now: Long = System.currentTimeMillis(),
 ) {
+    val compact = LocalKbLayout.current.compact
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.fillMaxWidth().height(76.dp),
+        modifier = modifier.touchClick(onClick, onLongClick).fillMaxWidth().height(if (compact) 72.dp else 76.dp),
         shape = ClickableSurfaceDefaults.shape(RowShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (isCurrent) KbColors.ElectricBlue.copy(alpha = 0.18f) else KbColors.Surface.copy(alpha = 0.75f),
@@ -63,6 +66,10 @@ fun GuideRow(
             focusedBorder = Border(BorderStroke(2.dp, KbColors.ElectricBlue), shape = RowShape),
         ),
     ) {
+        if (compact) {
+            CompactGuideRow(channel, programmes, isFavorite, now)
+            return@Surface
+        }
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (channel.number > 0) channel.number.toString() else "",
@@ -87,6 +94,36 @@ fun GuideRow(
                 )
             }
             ProgrammeCells(programmes, now, Modifier.weight(1f).padding(start = 12.dp))
+        }
+    }
+}
+
+/** Versión para celular: número y logo a la izquierda; nombre, datos y "ahora" apilados. */
+@Composable
+private fun CompactGuideRow(channel: Channel, programmes: List<Programme>?, isFavorite: Boolean, now: Long) {
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.width(84.dp).height(48.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.04f))) {
+            ChannelLogo(channel, Modifier.fillMaxSize().padding(5.dp), requestSizePx = 168)
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (channel.number > 0) Text("${channel.number}", style = MaterialTheme.typography.labelLarge, color = KbColors.TextMuted)
+                Text(channel.name, style = MaterialTheme.typography.titleMedium, color = KbColors.TextPrimary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (isFavorite) Text("★", color = KbColors.Warning)
+                StatusDot(channel.status)
+            }
+            val current = programmes?.firstOrNull { it.isAiring(now) }
+            Text(
+                current?.let { "Ahora: ${it.title}" }
+                    ?: listOfNotNull(channel.countryCode?.uppercase(), channel.categories.firstOrNull()?.displayName, channel.quality)
+                        .joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = KbColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

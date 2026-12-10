@@ -40,8 +40,9 @@ fun IntroScreen(onFinished: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            SupernovaMark(180.dp, Modifier.scale(burst.value), rotation = burst.value * 45f, glow = burst.value)
-            BrandWordmark(Modifier.alpha(fade.value), markSize = 0.dp, titleSize = 44.sp)
+            val compact = com.castrolabs.kbsupernova.ui.theme.LocalKbLayout.current.compact
+            SupernovaMark(if (compact) 140.dp else 180.dp, Modifier.scale(burst.value), rotation = burst.value * 45f, glow = burst.value)
+            BrandWordmark(Modifier.alpha(fade.value), markSize = 0.dp, titleSize = if (compact) 28.sp else 44.sp)
             Text("Televisión en vivo", color = KbColors.TextMuted, modifier = Modifier.alpha(fade.value), letterSpacing = 4.sp)
         }
     }

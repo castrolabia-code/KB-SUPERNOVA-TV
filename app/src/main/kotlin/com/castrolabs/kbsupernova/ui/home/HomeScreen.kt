@@ -1,5 +1,8 @@
 package com.castrolabs.kbsupernova.ui.home
 
+import androidx.compose.ui.unit.sp
+import com.castrolabs.kbsupernova.ui.theme.touchClick
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -83,6 +86,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var initialFocusDone by remember { mutableStateOf(false) }
+    val layout = LocalKbLayout.current
 
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -94,7 +98,7 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize().background(KbColors.BackdropGradient)) {
         Column(Modifier.fillMaxSize()) {
             TopBar(onOpenGrid = { onOpenGrid("all") }, onOpenFavorites = onOpenFavorites, onOpenSettings = onOpenSettings)
-            Hero(focused, nowNext, total)
+            if (layout.compact) CompactIntro(total) else Hero(focused, nowNext, total, layout.touch)
 
             if (total == 0) {
                 EmptyCatalog()
@@ -107,8 +111,11 @@ fun HomeScreen(
                 LaunchedEffect(visible.firstOrNull()?.channels?.firstOrNull()?.key) {
                     if (!initialFocusDone && visible.any { it.channels.isNotEmpty() }) {
                         listState.scrollToItem(0)
-                        delay(100)
-                        runCatching { firstCard.requestFocus() }
+                        // Con control remoto el foco arranca en el primer canal; en pantallas táctiles no hay foco.
+                        if (!layout.touch) {
+                            delay(100)
+                            runCatching { firstCard.requestFocus() }
+                        }
                         initialFocusDone = true
                     }
                 }
@@ -117,11 +124,11 @@ fun HomeScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize().testTag("home-rows"),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 48.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (layout.compact) 10.dp else 18.dp),
                 ) {
                     itemsIndexed(visible, key = { _, it -> it.id }) { rowIndex, section ->
                         if (section.id == "favorites" && section.channels.isEmpty()) {
-                            FavoritesHint()
+                            FavoritesHint(layout.touch)
                         } else {
                             SectionRow(
                                 title = section.title,
@@ -139,7 +146,7 @@ fun HomeScreen(
                                 },
                                 onFocusChannel = { ch ->
                                     vm.onFocus(ch)
-                                    if (listState.firstVisibleItemIndex != rowIndex || listState.firstVisibleItemScrollOffset != 0) {
+                                    if (!layout.touch && listState.firstVisibleItemIndex != rowIndex || listState.firstVisibleItemScrollOffset != 0) {
                                         scope.launch { listState.animateScrollToItem(rowIndex) }
                                     }
                                 },
@@ -157,7 +164,7 @@ fun HomeScreen(
                     }
                     item(key = "premium") {
                         PremiumRow(
-                            onFocused = { scope.launch { listState.animateScrollToItem(visible.size) } },
+                            onFocused = { if (!layout.touch) scope.launch { listState.animateScrollToItem(visible.size) } },
                             onInfo = { toast = it },
                         )
                     }
@@ -175,22 +182,36 @@ fun HomeScreen(
 
 @Composable
 private fun TopBar(onOpenGrid: () -> Unit, onOpenFavorites: () -> Unit, onOpenSettings: () -> Unit) {
+    val layout = LocalKbLayout.current
+    val small = layout.compact
     Row(
-        Modifier.fillMaxWidth().padding(start = 58.dp, end = 58.dp, top = 28.dp),
+        Modifier.fillMaxWidth().padding(start = layout.hPad, end = layout.hPad, top = if (small) 12.dp else 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BrandWordmark(markSize = 44.dp)
+        if (small) BrandWordmark(markSize = 30.dp, titleSize = 17.sp) else BrandWordmark(markSize = 44.dp)
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            KbButton("Guía", onOpenGrid, icon = "▦", modifier = Modifier.testTag("btn-grid"))
-            KbButton("Favoritos", onOpenFavorites, icon = "★")
-            KbButton("Configuración", onOpenSettings, icon = "⚙", modifier = Modifier.testTag("btn-settings"))
+        Row(horizontalArrangement = Arrangement.spacedBy(if (small) 6.dp else 12.dp)) {
+            KbButton("Guía", onOpenGrid, icon = "▦", iconOnly = small, modifier = Modifier.testTag("btn-grid"))
+            KbButton("Favoritos", onOpenFavorites, icon = "★", iconOnly = small)
+            KbButton("Configuración", onOpenSettings, icon = "⚙", iconOnly = small, modifier = Modifier.testTag("btn-settings"))
         }
     }
 }
 
+/** Encabezado corto para celulares (el "hero" del canal enfocado es propio del control remoto). */
 @Composable
-private fun Hero(channel: Channel?, nowNext: NowNext, total: Int) {
+private fun CompactIntro(total: Int) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text("Televisión en vivo de Argentina y el mundo", style = MaterialTheme.typography.titleLarge, color = KbColors.TextPrimary)
+        Text(
+            if (total > 0) "$total canales · Mantené presionado un canal para agregarlo a favoritos" else "Preparando catálogo…",
+            style = MaterialTheme.typography.bodySmall, color = KbColors.TextSecondary,
+        )
+    }
+}
+
+@Composable
+private fun Hero(channel: Channel?, nowNext: NowNext, total: Int, touch: Boolean) {
     Row(
         Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 58.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -200,7 +221,7 @@ private fun Hero(channel: Channel?, nowNext: NowNext, total: Int) {
             Column {
                 Text("Televisión en vivo de Argentina y el mundo", style = MaterialTheme.typography.headlineMedium, color = KbColors.TextPrimary)
                 Text(
-                    if (total > 0) "$total canales en el catálogo · Mantené presionado OK sobre un canal para agregarlo a favoritos"
+                    if (total > 0) "$total canales en el catálogo · Mantené presionado ${if (touch) "un canal" else "OK sobre un canal"} para agregarlo a favoritos"
                     else "Preparando catálogo…",
                     style = MaterialTheme.typography.bodyLarge, color = KbColors.TextSecondary,
                 )
@@ -252,9 +273,10 @@ fun NowNextLine(nowNext: NowNext, modifier: Modifier = Modifier) {
 
 @Composable
 private fun SeeAllCard(label: String, onClick: () -> Unit) {
+    val w = LocalKbLayout.current.cardWidth
     Card(
         onClick = onClick,
-        modifier = Modifier.width(196.dp).height(110.dp),
+        modifier = Modifier.touchClick(onClick).width(w).height(w * 9 / 16),
         shape = CardDefaults.shape(CardShape),
         colors = CardDefaults.colors(containerColor = KbColors.Surface.copy(alpha = 0.6f), focusedContainerColor = KbColors.ElectricBlue),
         scale = CardDefaults.scale(focusedScale = 1.08f),
@@ -270,15 +292,16 @@ private fun SeeAllCard(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FavoritesHint() {
-    Column(Modifier.padding(horizontal = 58.dp)) {
+private fun FavoritesHint(touch: Boolean) {
+    Column(Modifier.padding(horizontal = LocalKbLayout.current.hPad)) {
         Text("Mis favoritos", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
         Spacer(Modifier.height(8.dp))
         Box(
             Modifier.clip(RoundedCornerShape(14.dp)).background(KbColors.Surface.copy(alpha = 0.6f)).padding(20.dp),
         ) {
             Text(
-                "Todavía no agregaste favoritos. Mantené presionado OK sobre cualquier canal (o usá ★ en el reproductor).",
+                if (touch) "Todavía no agregaste favoritos. Mantené presionado cualquier canal (o tocá ★ en el reproductor)."
+                else "Todavía no agregaste favoritos. Mantené presionado OK sobre cualquier canal (o usá ★ en el reproductor).",
                 color = KbColors.TextSecondary, style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -287,16 +310,24 @@ private fun FavoritesHint() {
 
 @Composable
 private fun PremiumRow(onFocused: () -> Unit, onInfo: (String) -> Unit) {
+    val layout = LocalKbLayout.current
     Column {
-        Row(Modifier.padding(start = 58.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Señales premium", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
-            Text("Sólo informativo · no se reproducen en esta app", style = MaterialTheme.typography.bodySmall, color = KbColors.TextMuted)
+        Row(Modifier.padding(start = layout.hPad, end = layout.hPad, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+            Text("Señales premium", style = if (layout.compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                color = KbColors.TextPrimary, maxLines = 1)
+            Text("Sólo informativo · no se reproducen en esta app", style = MaterialTheme.typography.bodySmall, color = KbColors.TextMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 58.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = layout.hPad, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(layout.cardSpacing),
+        ) {
             items(PremiumCatalog, key = { it.name }) { info ->
+                val showInfo = { onInfo("${info.name}: ${info.access}") }
                 Card(
-                    onClick = { onInfo("${info.name}: ${info.access}") },
-                    modifier = Modifier.width(196.dp).height(110.dp).onFocusChanged { if (it.isFocused) onFocused() },
+                    onClick = showInfo,
+                    modifier = Modifier.touchClick(showInfo).width(layout.cardWidth).height(layout.cardWidth * 9 / 16)
+                        .onFocusChanged { if (it.isFocused) onFocused() },
                     shape = CardDefaults.shape(CardShape),
                     colors = CardDefaults.colors(containerColor = Color(0xFF15121F), focusedContainerColor = KbColors.SurfaceHigh),
                     scale = CardDefaults.scale(focusedScale = 1.06f),
@@ -306,7 +337,8 @@ private fun PremiumRow(onFocused: () -> Unit, onInfo: (String) -> Unit) {
                     ),
                 ) {
                     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        Text(info.name, style = MaterialTheme.typography.titleLarge, color = KbColors.TextPrimary)
+                        Text(info.name, style = if (layout.compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                            color = KbColors.TextPrimary, maxLines = 2)
                         Text("🔒 Requiere suscripción", style = MaterialTheme.typography.labelMedium, color = KbColors.VioletLight)
                     }
                 }
@@ -318,7 +350,7 @@ private fun PremiumRow(onFocused: () -> Unit, onInfo: (String) -> Unit) {
 @Composable
 private fun EmptyCatalog() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(12.dp))
             Text("Preparando el catálogo de canales…", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
             Text("Si no hay conexión se usará el catálogo incluido en la aplicación.", color = KbColors.TextSecondary)

@@ -1,5 +1,7 @@
 package com.castrolabs.kbsupernova.ui.components
 
+import com.castrolabs.kbsupernova.ui.theme.touchClick
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +60,7 @@ fun ChannelCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     isFavorite: Boolean = false,
-    width: Dp = 196.dp,
+    width: Dp = LocalKbLayout.current.cardWidth,
     onFocused: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -67,6 +69,7 @@ fun ChannelCard(
             onClick = onClick,
             onLongClick = onLongClick,
             modifier = modifier
+                .touchClick(onClick, onLongClick)
                 .fillMaxWidth()
                 .height(width * 9 / 16)
                 .onFocusChanged {
@@ -87,7 +90,7 @@ fun ChannelCard(
                     .fillMaxSize()
                     .background(Brush.linearGradient(listOf(KbColors.SurfaceHigh, KbColors.Surface))),
             ) {
-                ChannelLogo(channel, Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp))
+                ChannelLogo(channel, Modifier.fillMaxSize().padding(horizontal = width * 0.11f, vertical = width * 0.08f))
                 Row(
                     Modifier.align(Alignment.TopStart).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -143,7 +146,7 @@ private fun Initials(name: String, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Text(
             initials.ifEmpty { "TV" },
-            style = MaterialTheme.typography.displaySmall,
+            style = if (LocalKbLayout.current.compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
             color = KbColors.ElectricBlueLight,
             textAlign = TextAlign.Center,
         )

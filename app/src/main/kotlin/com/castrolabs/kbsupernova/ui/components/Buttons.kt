@@ -1,5 +1,9 @@
 package com.castrolabs.kbsupernova.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.castrolabs.kbsupernova.ui.theme.touchClick
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -27,10 +31,13 @@ fun KbButton(
     modifier: Modifier = Modifier,
     icon: String? = null,
     selected: Boolean = false,
+    /** En pantallas chicas muestra sólo el ícono (el texto queda como descripción accesible). */
+    iconOnly: Boolean = false,
 ) {
+    val compact = LocalKbLayout.current.compact
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.touchClick(onClick).semantics { if (iconOnly) contentDescription = text },
         shape = ClickableSurfaceDefaults.shape(PillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) KbColors.ElectricBlue.copy(alpha = 0.25f) else KbColors.Surface,
@@ -45,12 +52,12 @@ fun KbButton(
         ),
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = if (iconOnly) 14.dp else if (compact) 16.dp else 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (icon != null) Text(icon, style = MaterialTheme.typography.titleMedium)
-            Text(text, style = MaterialTheme.typography.labelLarge)
+            if (!iconOnly || icon == null) Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

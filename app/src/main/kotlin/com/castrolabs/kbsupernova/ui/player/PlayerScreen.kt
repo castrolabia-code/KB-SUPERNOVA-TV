@@ -1,5 +1,16 @@
 package com.castrolabs.kbsupernova.ui.player
 
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import android.content.pm.ActivityInfo
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.FlowRow
+import com.castrolabs.kbsupernova.ui.theme.touchClick
+import com.castrolabs.kbsupernova.ui.theme.LocalKbLayout
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -113,12 +124,69 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
     }
     LaunchedEffect(toast) { if (toast != null) { delay(2_500); toast = null } }
 
+    val layout = LocalKbLayout.current
+    val activity = LocalActivity.current
+    var forcedLandscape by remember { mutableStateOf(false) }
+    // Al salir del reproductor el celular vuelve a girar libremente.
+    DisposableEffect(Unit) {
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    // En un celular horizontal el video ocupa toda la pantalla: se ocultan las barras del sistema.
+    val immersive = layout.touch && !layout.portrait
+    DisposableEffect(immersive, activity) {
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        if (immersive && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    fun setFullscreen(on: Boolean) {
+        forcedLandscape = on
+        activity?.requestedOrientation =
+            if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+    }
+
     BackHandler {
-        if (overlay != Overlay.NONE && overlay != Overlay.INFO) overlay = Overlay.NONE else onExit()
+        when {
+            overlay != Overlay.NONE && overlay != Overlay.INFO -> overlay = Overlay.NONE
+            forcedLandscape -> setFullscreen(false)
+            else -> onExit()
+        }
     }
 
     fun openNavigator() {
         overlay = if (settings.navigationMode == NavigationMode.GRID) Overlay.GRID else Overlay.BAR
+    }
+    val onFavorite = { vm.toggleFavorite { added -> toast = if (added) "Agregado a Mis favoritos" else "Quitado de Mis favoritos" } }
+
+    if (layout.touch && layout.portrait) {
+        PortraitPlayer(
+            vm = vm,
+            channel = channel,
+            state = state,
+            nowNext = nowNext,
+            videoInfo = videoInfo,
+            queueChannels = queueChannels,
+            favorites = favorites,
+            onFavorite = onFavorite,
+            onQuality = { overlay = Overlay.QUALITY },
+            onFullscreen = { setFullscreen(true) },
+            onExit = onExit,
+        )
+        if (overlay == Overlay.QUALITY) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).touchClick({ overlay = Overlay.NONE })) {
+                QualityPanel(
+                    options = qualities,
+                    auto = vm.isAutoQuality(),
+                    onSelect = { vm.selectQuality(it); overlay = Overlay.NONE },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+        }
+        toast?.let { Toast(it) }
+        return
     }
 
     Box(
@@ -126,6 +194,12 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
             .fillMaxSize()
             .background(Color.Black)
             .testTag("player-root")
+            // Táctil: tocar el video muestra u oculta la barra/grilla de canales.
+            .then(
+                if (layout.touch) Modifier.touchClick({
+                    if (overlay == Overlay.NONE || overlay == Overlay.INFO) openNavigator() else overlay = Overlay.NONE
+                }) else Modifier,
+            )
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -157,23 +231,13 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
             }
             .focusable(),
     ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT // conserva la proporción original
-                    keepScreenOn = true
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    player = vm.player
-                }
-            },
-            onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
-        )
+        VideoSurface(vm, Modifier.fillMaxSize())
 
         val ch = channel
         when (val s = state) {
-            is PlayerUiState.Loading -> if (overlay != Overlay.GRID) LoadingPanel(ch, s, Modifier.align(Alignment.Center))
+            is PlayerUiState.Loading -> if (overlay != Overlay.GRID && !(overlay == Overlay.BAR && layout.compact)) {
+                LoadingPanel(ch, s, Modifier.align(Alignment.Center))
+            }
             is PlayerUiState.Error -> ErrorPanel(
                 s.info, ch,
                 onRetry = vm::retryNow,
@@ -205,9 +269,10 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
                 actions = {
                     PlayerActions(
                         isFavorite = ch?.key in favorites,
-                        onFavorite = { vm.toggleFavorite { added -> toast = if (added) "Agregado a Mis favoritos" else "Quitado de Mis favoritos" } },
+                        onFavorite = onFavorite,
                         onQuality = { overlay = Overlay.QUALITY },
                         onGuide = { overlay = Overlay.GRID },
+                        onExitFullscreen = if (forcedLandscape) ({ setFullscreen(false) }) else null,
                     )
                 },
             )
@@ -223,9 +288,10 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
                 actions = {
                     PlayerActions(
                         isFavorite = ch?.key in favorites,
-                        onFavorite = { vm.toggleFavorite { added -> toast = if (added) "Agregado a Mis favoritos" else "Quitado de Mis favoritos" } },
+                        onFavorite = onFavorite,
                         onQuality = { overlay = Overlay.QUALITY },
                         onGuide = null,
+                        onExitFullscreen = if (forcedLandscape) ({ setFullscreen(false) }) else null,
                     )
                 },
             )
@@ -246,24 +312,133 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
                     .background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 24.dp, vertical = 12.dp),
             ) { Text(digits, style = MaterialTheme.typography.displaySmall, color = KbColors.TextPrimary) }
         }
-        toast?.let {
-            Box(
-                Modifier.align(Alignment.TopCenter).padding(top = 36.dp).clip(RoundedCornerShape(12.dp))
-                    .background(KbColors.SurfaceHigh).padding(horizontal = 22.dp, vertical = 12.dp),
-            ) { Text(it, color = KbColors.TextPrimary) }
+        toast?.let { Toast(it) }
+    }
+}
+
+@Composable
+private fun Toast(text: String) {
+    Box(Modifier.fillMaxSize().padding(top = 36.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier.clip(RoundedCornerShape(12.dp)).background(KbColors.SurfaceHigh).padding(horizontal = 22.dp, vertical = 12.dp),
+        ) { Text(text, color = KbColors.TextPrimary) }
+    }
+}
+
+@Composable
+private fun VideoSurface(vm: PlayerViewModel, modifier: Modifier) {
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT // conserva la proporción original
+                keepScreenOn = true
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                player = vm.player
+            }
+        },
+        onRelease = { it.player = null },
+        modifier = modifier,
+    )
+}
+
+/**
+ * Celular en vertical: video 16:9 arriba; debajo, datos del canal, acciones y la lista de
+ * canales para cambiar con un toque. "Pantalla completa" gira a horizontal.
+ */
+@Composable
+private fun PortraitPlayer(
+    vm: PlayerViewModel,
+    channel: Channel?,
+    state: PlayerUiState,
+    nowNext: NowNext,
+    videoInfo: String?,
+    queueChannels: List<Channel>,
+    favorites: Set<String>,
+    onFavorite: () -> Unit,
+    onQuality: () -> Unit,
+    onFullscreen: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val index = queueChannels.indexOfFirst { it.key == channel?.key }
+    val listState = rememberLazyListState()
+    LaunchedEffect(index) { if (index > 2) listState.scrollToItem(index - 2) }
+    Column(Modifier.fillMaxSize().background(KbColors.Background).testTag("player-root")) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).testTag("portrait-video")) {
+            VideoSurface(vm, Modifier.fillMaxSize())
+            if (state is PlayerUiState.Loading) {
+                Text(
+                    "Conectando con ${channel?.name ?: "el canal"}…" + if (state.attempt > 0) " (reintento ${state.attempt} de 3)" else "",
+                    color = KbColors.TextPrimary, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            KbButton("Volver", onExit, icon = "←", iconOnly = true, modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
+            KbButton("Pantalla completa", onFullscreen, icon = "⛶", iconOnly = true,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).testTag("btn-fullscreen"))
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().testTag("portrait-list"),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state is PlayerUiState.Error) item(key = "error") {
+                ErrorPanel(state.info, channel, onRetry = vm::retryNow, onNext = { vm.zap(1) }, onBack = onExit, modifier = Modifier.fillMaxWidth())
+            }
+            if (channel != null) item(key = "info") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiveBadge()
+                        if (channel.number > 0) Text("${channel.number}", style = MaterialTheme.typography.titleMedium, color = KbColors.TextSecondary)
+                        Text(channel.name, style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (channel.key in favorites) Text("★", color = KbColors.Warning, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatusChip(channel.status)
+                        (videoInfo ?: channel.quality)?.let { Text(it, color = KbColors.ElectricBlueLight, style = MaterialTheme.typography.labelLarge) }
+                        channel.countryCode?.let { Text(it.uppercase(), color = KbColors.TextMuted, style = MaterialTheme.typography.labelLarge) }
+                    }
+                    NowNextLine(nowNext)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 6.dp)) {
+                        val fav = channel.key in favorites
+                        KbButton(if (fav) "Quitar favorito" else "Favorito", onFavorite, icon = "★", selected = fav)
+                        KbButton("Calidad", onQuality, icon = "◎")
+                        KbButton("Siguiente", { vm.zap(1) }, icon = "▼")
+                    }
+                }
+            }
+            if (queueChannels.isNotEmpty()) item(key = "title") {
+                Text("Canales", style = MaterialTheme.typography.titleLarge, color = KbColors.TextPrimary,
+                    modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+            }
+            itemsIndexed(queueChannels, key = { _, c -> c.key }) { _, c ->
+                GuideRow(
+                    channel = c,
+                    programmes = null,
+                    onClick = { vm.play(c) },
+                    isFavorite = c.key in favorites,
+                    isCurrent = c.key == channel?.key,
+                    modifier = Modifier.testTag("card:${c.key}"),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun InfoPanel(channel: Channel, nowNext: NowNext, videoInfo: String?, isFavorite: Boolean) {
+    val compact = LocalKbLayout.current.compact
     Box(
         Modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)))
-            .padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 64.dp),
+            .padding(start = if (compact) 24.dp else 48.dp, end = if (compact) 24.dp else 48.dp, top = if (compact) 16.dp else 32.dp, bottom = 64.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Box(Modifier.width(160.dp).height(90.dp).clip(CardShape).background(KbColors.Surface.copy(alpha = 0.8f))) {
+            Box(Modifier.width(if (compact) 112.dp else 160.dp).height(if (compact) 63.dp else 90.dp).clip(CardShape).background(KbColors.Surface.copy(alpha = 0.8f))) {
                 ChannelLogo(channel, Modifier.fillMaxSize().padding(12.dp))
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -282,11 +457,18 @@ private fun InfoPanel(channel: Channel, nowNext: NowNext, videoInfo: String?, is
 }
 
 @Composable
-private fun PlayerActions(isFavorite: Boolean, onFavorite: () -> Unit, onQuality: () -> Unit, onGuide: (() -> Unit)?) {
+private fun PlayerActions(
+    isFavorite: Boolean,
+    onFavorite: () -> Unit,
+    onQuality: () -> Unit,
+    onGuide: (() -> Unit)?,
+    onExitFullscreen: (() -> Unit)? = null,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         KbButton(if (isFavorite) "Quitar de favoritos" else "Agregar a favoritos", onFavorite, icon = "★", selected = isFavorite)
         KbButton("Calidad", onQuality, icon = "◎")
         if (onGuide != null) KbButton("Grilla", onGuide, icon = "▦")
+        if (onExitFullscreen != null) KbButton("Salir de pantalla completa", onExitFullscreen, icon = "⛶")
     }
 }
 
@@ -318,7 +500,7 @@ private fun ChannelBar(
             itemsIndexed(channels, key = { _, c -> c.key }) { i, c ->
                 ChannelCard(
                     channel = c,
-                    width = 168.dp,
+                    width = if (LocalKbLayout.current.compact) 136.dp else 168.dp,
                     isFavorite = c.key in favorites,
                     onClick = { onSelect(c) },
                     modifier = (if (i == index) Modifier.focusRequester(focus) else Modifier).testTag("card:${c.key}"),
@@ -375,9 +557,10 @@ private fun GridOverlay(
 @Composable
 private fun QualityPanel(options: List<QualityOption>, auto: Boolean, onSelect: (QualityOption?) -> Unit, modifier: Modifier) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(50); runCatching { focus.requestFocus() } }
+    val touch = LocalKbLayout.current.touch
+    LaunchedEffect(Unit) { if (!touch) { delay(50); runCatching { focus.requestFocus() } } }
     Column(
-        modifier.fillMaxHeight().width(360.dp).background(Color.Black.copy(alpha = 0.9f)).padding(28.dp),
+        modifier.fillMaxHeight().widthIn(max = 360.dp).fillMaxWidth().background(Color.Black.copy(alpha = 0.9f)).padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Calidad de imagen", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
@@ -415,17 +598,21 @@ private fun ErrorPanel(
     modifier: Modifier,
 ) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(info) { delay(50); runCatching { focus.requestFocus() } }
+    val layout = LocalKbLayout.current
+    LaunchedEffect(info) { if (!layout.touch) { delay(50); runCatching { focus.requestFocus() } } }
     Column(
-        modifier.width(620.dp).clip(RoundedCornerShape(20.dp)).background(KbColors.Surface.copy(alpha = 0.96f)).padding(36.dp)
+        modifier.padding(if (layout.compact) 12.dp else 0.dp).widthIn(max = 620.dp).clip(RoundedCornerShape(20.dp))
+            .background(KbColors.Surface.copy(alpha = 0.96f)).padding(if (layout.compact) 18.dp else 36.dp)
             .testTag("player-error"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(info.title, style = MaterialTheme.typography.headlineMedium, color = KbColors.TextPrimary)
+        Text(info.title, style = if (layout.compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+            color = KbColors.TextPrimary)
         if (channel != null) Text(channel.name, color = KbColors.ElectricBlueLight, style = MaterialTheme.typography.titleMedium)
         Text(info.message, color = KbColors.TextSecondary, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
         StatusChip(info.status)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(top = 8.dp)) {
             KbButton("Reintentar", onRetry, icon = "↻", modifier = Modifier.focusRequester(focus))
             KbButton("Siguiente canal", onNext, icon = "▼")
             KbButton("Volver", onBack, icon = "←")
