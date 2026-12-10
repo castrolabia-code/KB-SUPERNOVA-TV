@@ -1,0 +1,121 @@
+package com.castrolabs.kbsupernova.ui.grid
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import com.castrolabs.kbsupernova.core.model.Channel
+import com.castrolabs.kbsupernova.core.model.Programme
+import com.castrolabs.kbsupernova.ui.components.ChannelLogo
+import com.castrolabs.kbsupernova.ui.components.ProgressLine
+import com.castrolabs.kbsupernova.ui.components.StatusDot
+import com.castrolabs.kbsupernova.ui.theme.KbColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val RowShape = RoundedCornerShape(12.dp)
+private val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+/** Fila de la grilla tradicional: número, logo, nombre y programación (si existe). */
+@Composable
+fun GuideRow(
+    channel: Channel,
+    programmes: List<Programme>?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    isFavorite: Boolean = false,
+    isCurrent: Boolean = false,
+    now: Long = System.currentTimeMillis(),
+) {
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier.fillMaxWidth().height(76.dp),
+        shape = ClickableSurfaceDefaults.shape(RowShape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (isCurrent) KbColors.ElectricBlue.copy(alpha = 0.18f) else KbColors.Surface.copy(alpha = 0.75f),
+            focusedContainerColor = KbColors.SurfaceHigh,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        border = ClickableSurfaceDefaults.border(
+            focusedBorder = Border(BorderStroke(2.dp, KbColors.ElectricBlue), shape = RowShape),
+        ),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (channel.number > 0) channel.number.toString() else "",
+                modifier = Modifier.width(52.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = KbColors.TextMuted,
+            )
+            Box(Modifier.width(96.dp).height(54.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.04f))) {
+                ChannelLogo(channel, Modifier.fillMaxSize().padding(6.dp), requestSizePx = 192)
+            }
+            Column(Modifier.width(260.dp).padding(start = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isFavorite) Text("★", color = KbColors.Warning)
+                    Text(channel.name, style = MaterialTheme.typography.titleMedium, color = KbColors.TextPrimary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    StatusDot(channel.status)
+                }
+                Text(
+                    listOfNotNull(channel.countryCode?.uppercase(), channel.categories.firstOrNull()?.displayName, channel.quality)
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = KbColors.TextMuted, maxLines = 1,
+                )
+            }
+            ProgrammeCells(programmes, now, Modifier.weight(1f).padding(start = 12.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProgrammeCells(programmes: List<Programme>?, now: Long, modifier: Modifier) {
+    val current = programmes?.firstOrNull { it.isAiring(now) }
+    val next = programmes?.firstOrNull { it.startMillis > now }
+    if (current == null && next == null) {
+        Text("Sin información de programación", modifier = modifier, color = KbColors.TextMuted, style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1.3f)) {
+            if (current != null) {
+                Text(current.title, color = KbColors.TextPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${hhmm.format(Date(current.startMillis))}–${hhmm.format(Date(current.endMillis))}",
+                        color = KbColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                    ProgressLine(current.progress(now), Modifier.width(120.dp))
+                }
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            if (next != null) {
+                Text("A continuación", color = KbColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                Text("${hhmm.format(Date(next.startMillis))} ${next.title}", color = KbColors.TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
