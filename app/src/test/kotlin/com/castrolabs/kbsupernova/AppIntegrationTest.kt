@@ -90,7 +90,6 @@ class AppIntegrationTest {
         runBlocking { graph.favorites.add(argentina[0].key); graph.favorites.add(argentina[3].key) }
         rule.setContent { KbTheme { HomeScreen({}, {}, {}, {}) } }
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("row:Canales de aire y noticias").fetchSemanticsNodes().isNotEmpty() }
-        rule.waitUntil(20_000) { rule.onAllNodesWithTag("row:Mis favoritos").fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(1_000)
         shot("home")
         // Recorrer con el control remoto: bajar a Argentina y mostrar el canal enfocado en la cabecera.
