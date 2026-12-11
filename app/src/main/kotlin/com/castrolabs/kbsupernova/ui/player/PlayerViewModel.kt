@@ -26,6 +26,7 @@ import com.castrolabs.kbsupernova.core.iptv.SafeHttp
 import com.castrolabs.kbsupernova.core.model.Channel
 import com.castrolabs.kbsupernova.core.model.ChannelStatus
 import com.castrolabs.kbsupernova.core.model.NowNext
+import com.castrolabs.kbsupernova.core.model.YouTubeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,6 +40,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** Vivo oficial de YouTube en pantalla; [session] cambia en cada intento para recargar. */
+data class YouTubeLive(val channelId: String, val session: Int)
 
 data class QualityOption(val label: String, val groupIndex: Int, val trackIndex: Int, val height: Int, val selected: Boolean)
 
@@ -74,6 +78,15 @@ class PlayerViewModel(
 
     private val _qualities = MutableStateFlow<List<QualityOption>>(emptyList())
     val qualities: StateFlow<List<QualityOption>> = _qualities.asStateFlow()
+
+    /** Id del canal de YouTube cuyo vivo oficial se está mostrando (reproductor insertado), o null. */
+    private val _youtube = MutableStateFlow<YouTubeLive?>(null)
+    val youtube: StateFlow<YouTubeLive?> = _youtube.asStateFlow()
+    private var youtubeSession = 0
+
+    private val _youtubePaused = MutableStateFlow(false)
+    val youtubePaused: StateFlow<Boolean> = _youtubePaused.asStateFlow()
+    private var youtubeTimeout: Job? = null
 
     private val _videoInfo = MutableStateFlow<String?>(null)
     val videoInfo: StateFlow<String?> = _videoInfo.asStateFlow()
@@ -149,6 +162,22 @@ class PlayerViewModel(
     private fun load(channel: Channel) {
         val url = urlsOf(channel).getOrNull(urlIndex) ?: return
         _state.value = PlayerUiState.Loading(retry.attempts, urlIndex)
+        youtubeTimeout?.cancel()
+        val ytId = YouTubeSource.channelId(url)
+        if (ytId != null) {
+            // Vivo oficial en YouTube: se muestra con el reproductor insertado de YouTube.
+            player.stop()
+            player.clearMediaItems()
+            _youtubePaused.value = false
+            _youtube.value = YouTubeLive(ytId, ++youtubeSession)
+            _videoInfo.value = null
+            youtubeTimeout = viewModelScope.launch {
+                delay(YOUTUBE_TIMEOUT_MS)
+                onYouTubeError(-1)
+            }
+            return
+        }
+        _youtube.value = null
         val headers = buildMap {
             channel.httpReferrer?.let { put("Referer", it) }
         }
@@ -194,6 +223,38 @@ class PlayerViewModel(
         viewModelScope.launch { graph.catalog.reportPlayback(channel.key, info.status, info.message) }
     }
 
+    /** El reproductor de YouTube informó que está reproduciendo. */
+    fun onYouTubePlaying() {
+        if (_youtube.value == null) return
+        youtubeTimeout?.cancel()
+        _state.value = PlayerUiState.Playing
+        if (!reportedOk) {
+            reportedOk = true
+            _channel.value?.let { ch ->
+                viewModelScope.launch {
+                    graph.catalog.reportPlayback(ch.key, ChannelStatus.PLAYABLE, "Vivo oficial de YouTube reproducido en el dispositivo")
+                }
+            }
+        }
+    }
+
+    /** Error del reproductor de YouTube (códigos de la IFrame API; -1 = sin respuesta). */
+    fun onYouTubeError(code: Int) {
+        val channel = _channel.value ?: return
+        if (_youtube.value == null) return
+        youtubeTimeout?.cancel()
+        if (urlIndex + 1 < urlsOf(channel).size) {
+            urlIndex++
+            retry.reset()
+            load(channel)
+            return
+        }
+        _youtube.value = null
+        val info = youTubeError(code)
+        _state.value = PlayerUiState.Error(info)
+        viewModelScope.launch { graph.catalog.reportPlayback(channel.key, info.status, info.message) }
+    }
+
     fun retryNow() {
         _channel.value?.let { play(it) }
     }
@@ -217,7 +278,11 @@ class PlayerViewModel(
     }
 
     fun togglePause() {
-        player.playWhenReady = !player.playWhenReady
+        if (_youtube.value != null) {
+            _youtubePaused.value = !_youtubePaused.value
+        } else {
+            player.playWhenReady = !player.playWhenReady
+        }
     }
 
     private fun refreshQualities(tracks: Tracks) {
@@ -262,11 +327,25 @@ class PlayerViewModel(
 
     override fun onCleared() {
         retryJob?.cancel()
+        youtubeTimeout?.cancel()
         player.removeListener(listener)
         player.release()
     }
 
     companion object {
+        private const val YOUTUBE_TIMEOUT_MS = 30_000L
+
+        fun youTubeError(code: Int): PlaybackErrorInfo = when (code) {
+            100 -> PlaybackErrorInfo(ChannelStatus.UNREACHABLE, "Sin transmisión en vivo",
+                "El canal no está transmitiendo en vivo en YouTube en este momento.", retryable = false)
+            101, 150 -> PlaybackErrorInfo(ChannelStatus.UNSUPPORTED, "Sólo disponible en YouTube",
+                "El canal no permite ver su vivo fuera de YouTube. Podés abrirlo en la app de YouTube.", retryable = false)
+            -1 -> PlaybackErrorInfo(ChannelStatus.UNREACHABLE, "YouTube no respondió",
+                "No se pudo iniciar el vivo oficial de YouTube. Revisá tu conexión o abrilo en la app de YouTube.", retryable = false)
+            else -> PlaybackErrorInfo(ChannelStatus.UNREACHABLE, "No se pudo reproducir",
+                "El reproductor de YouTube informó un error ($code). Podés abrirlo en la app de YouTube.", retryable = false)
+        }
+
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KbApplication

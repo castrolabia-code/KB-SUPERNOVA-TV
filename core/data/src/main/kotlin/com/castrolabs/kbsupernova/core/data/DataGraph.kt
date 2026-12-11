@@ -9,6 +9,7 @@ import com.castrolabs.kbsupernova.core.data.repo.CatalogRepository
 import com.castrolabs.kbsupernova.core.data.repo.FavoritesRepository
 import com.castrolabs.kbsupernova.core.data.repo.HistoryRepository
 import com.castrolabs.kbsupernova.core.data.repo.SettingsRepository
+import com.castrolabs.kbsupernova.core.data.repo.UserListsRepository
 import com.castrolabs.kbsupernova.core.data.sync.CatalogSyncer
 import com.castrolabs.kbsupernova.core.data.sync.SyncScheduler
 import com.castrolabs.kbsupernova.core.iptv.CatalogImporter
@@ -49,11 +50,15 @@ class DataGraph(
     val favorites = FavoritesRepository(database)
     val history = HistoryRepository(database)
     val settings = SettingsRepository(appContext)
+    val userLists = UserListsRepository(database, httpClient)
     val epg = EpgRepository(database, httpClient)
     val scheduler = SyncScheduler(appContext)
     val probe = StreamProbe(httpClient, codecSupport)
     val diagnostics = DiagnosticsRunner(database, probe)
     private val syncer = CatalogSyncer(database)
+
+    /** Verificación en vivo de los canales de aire al abrir el inicio (se desactiva en pruebas). */
+    var liveChecksEnabled = true
 
     suspend fun syncCatalog(trigger: String): SyncResult =
         syncer.sync(CatalogImporter(httpClient), trigger) { urls -> settings.setEpgUrls(urls.toSet()) }

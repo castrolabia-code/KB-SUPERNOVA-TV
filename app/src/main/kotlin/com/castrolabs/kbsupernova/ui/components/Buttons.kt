@@ -19,6 +19,8 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import androidx.tv.material3.LocalContentColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.castrolabs.kbsupernova.ui.theme.KbColors
 
 private val PillShape = RoundedCornerShape(50)
@@ -31,6 +33,7 @@ fun KbButton(
     modifier: Modifier = Modifier,
     icon: String? = null,
     selected: Boolean = false,
+    vector: ImageVector? = null,
     /** En pantallas chicas muestra sólo el ícono (el texto queda como descripción accesible). */
     iconOnly: Boolean = false,
 ) {
@@ -40,15 +43,15 @@ fun KbButton(
         modifier = modifier.touchClick(onClick).semantics { if (iconOnly) contentDescription = text },
         shape = ClickableSurfaceDefaults.shape(PillShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) KbColors.ElectricBlue.copy(alpha = 0.25f) else KbColors.Surface,
-            contentColor = KbColors.TextPrimary,
-            focusedContainerColor = KbColors.ElectricBlue,
-            focusedContentColor = Color.White,
+            containerColor = if (selected) KbColors.Accent.copy(alpha = 0.22f) else KbColors.SurfaceHigh.copy(alpha = 0.85f),
+            contentColor = if (selected) KbColors.AccentLight else KbColors.TextPrimary,
+            focusedContainerColor = KbColors.Focus,
+            focusedContentColor = KbColors.Background,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (selected) KbColors.ElectricBlue else Color.White.copy(alpha = 0.08f)), shape = PillShape),
-            focusedBorder = Border(BorderStroke(2.dp, KbColors.VioletLight), shape = PillShape),
+            border = Border(BorderStroke(1.dp, if (selected) KbColors.Accent.copy(alpha = 0.7f) else KbColors.Outline), shape = PillShape),
+            focusedBorder = Border(BorderStroke(2.dp, KbColors.Accent), shape = PillShape),
         ),
     ) {
         Row(
@@ -56,8 +59,13 @@ fun KbButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (icon != null) Text(icon, style = MaterialTheme.typography.titleMedium)
-            if (!iconOnly || icon == null) Text(text, style = MaterialTheme.typography.labelLarge)
+            val image = vector ?: icon?.let { KbIcons.forGlyph(it) }
+            if (image != null) {
+                KbIcon(image, LocalContentColor.current, size = 20.dp)
+            } else if (icon != null) {
+                Text(icon, style = MaterialTheme.typography.titleMedium)
+            }
+            if (!iconOnly || (icon == null && vector == null)) Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

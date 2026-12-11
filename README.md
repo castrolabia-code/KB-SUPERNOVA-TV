@@ -2,16 +2,21 @@
 
 App nativa de TV en vivo para **Android TV / Google TV** y **celulares/tablets Android**
 (vertical y horizontal), desarrollada por **Castro Labs**.
-Reúne canales de acceso abierto publicados por el proyecto comunitario
-[iptv-org](https://github.com/iptv-org/iptv), priorizando Argentina, con diagnóstico
+Reúne los **canales de aire y de noticias de Argentina desde sus señales oficiales**
+(América, TV Pública, El Nueve, Telefe Noticias, El Trece, C5N, TN, A24, Canal 26), miles de
+canales de acceso abierto publicados por el proyecto comunitario
+[iptv-org](https://github.com/iptv-org/iptv) y **tus propias listas IPTV**, con diagnóstico
 honesto del estado de cada señal.
 
 > KB SUPERNOVA TV **no aloja ni redistribuye contenido**. Sólo enlaza señales que sus
-> titulares publican abiertamente. No incluye enlaces piratas, credenciales compartidas,
+> titulares publican abiertamente (sitio/CDN propio o su canal oficial de YouTube, mostrado con
+> el reproductor insertado oficial de YouTube). No incluye enlaces piratas, credenciales compartidas,
 > mecanismos para eludir DRM ni transmisiones de pago sin autorización. Los canales
 > comerciales (HBO, ESPN, TNT…) aparecen sólo en un catálogo **informativo**, sin reproducción.
 
-| Inicio | Guía (Modo B) | Configuración |
+![](docs/capturas/home.png)
+
+| Inicio (canal enfocado) | Guía (Modo B) | Configuración |
 |---|---|---|
 | ![](docs/capturas/home_focus.png) | ![](docs/capturas/guide.png) | ![](docs/capturas/settings.png) |
 
@@ -21,28 +26,78 @@ honesto del estado de cada señal.
 
 **En el celular (vertical y horizontal):**
 
-| Inicio | Reproductor | Guía |
-|---|---|---|
-| <img src="docs/capturas/phone_home.png" width="240"> | <img src="docs/capturas/phone_player.png" width="240"> | <img src="docs/capturas/phone_guide.png" width="240"> |
+| Inicio | Reproductor | Guía | Mis listas IPTV |
+|---|---|---|---|
+| <img src="docs/capturas/phone_home.png" width="200"> | <img src="docs/capturas/phone_player.png" width="200"> | <img src="docs/capturas/phone_guide.png" width="200"> | <img src="docs/capturas/phone_lists.png" width="200"> |
 
 ![](docs/capturas/phone_landscape_bar.png)
 
-*Capturas generadas con Robolectric (render nativo de Compose) en el entorno de CI, no en un
-televisor. Los logos aparecen como iniciales porque ese entorno no tiene acceso a sus servidores.*
+*Capturas generadas con Robolectric (render nativo de Compose), no en un televisor. Los logos
+de los canales de aire vienen incluidos en la app; los del resto del catálogo se descargan y en
+estas capturas aparecen como monogramas porque ese entorno no accede a sus servidores. El video
+no se renderiza en las capturas.*
+
+## Canales de aire y noticias (señales oficiales)
+
+Primera fila del inicio y primeros números del dial. Cada canal usa **sólo fuentes del propio
+canal**, en orden; si una falla, el reproductor pasa a la siguiente.
+
+| # | Canal | Señal principal | Respaldo | Verificación (11/12/2026, 10:21 UTC) |
+|---|---|---|---|---|
+| 1 | América TV | HLS del CDN de América | YouTube @americaenvivo | HLS: lista + segmento real OK · YouTube: en vivo e insertable |
+| 2 | TV Pública | YouTube @CanalSieteOk | — | En vivo e insertable |
+| 3 | El Nueve | YouTube @elnueve | — | En vivo e insertable |
+| 4 | Telefe Noticias | YouTube Telefe Noticias (24 h) | — | En vivo e insertable |
+| 5 | El Trece | YouTube @eltrece | HLS del CDN de Artear | YouTube: en vivo e insertable · HLS: **sin verificar** (el entorno no alcanza ese servidor) |
+| 6 | C5N | YouTube (canal oficial C5N) | — | En vivo e insertable |
+| 7 | TN | YouTube (canal oficial Todo Noticias) | — | En vivo e insertable |
+| 8 | A24 | YouTube @A24com | — | En vivo e insertable |
+| 9 | Canal 26 | HLS de Telecentro | — | Lista + segmento real OK |
+
+- **YouTube**: se reproduce con el **reproductor insertado oficial** (IFrame API en un WebView),
+  igual que en la web del canal: no se extrae ni descarga el video, y YouTube mantiene su
+  publicidad y controles. Si el canal no está en vivo o no permite la inserción, la app lo
+  informa y ofrece **Abrir en YouTube**.
+- Telefe no publica su señal principal en forma abierta (las copias que circulan en listas
+  públicas salen de IPs sueltas, sin autorización): se incluye **Telefe Noticias**, su señal
+  oficial 24 h. TV Pública se toma de su canal oficial **Canal Siete**.
+- Al abrir el inicio, la app vuelve a verificar estos 9 canales (como máximo una vez cada
+  20 minutos) y muestra "En vivo ✓" o el motivo si no lo están.
+- Los logos oficiales vienen incluidos en la app (versión clara para fondo oscuro).
+
+## Mis listas IPTV
+
+Desde **Mis listas** (inicio) o **Configuración → Mis listas IPTV**:
+
+- Importar por **URL** (`http(s)://…/lista.m3u`) o desde un **archivo** `.m3u/.m3u8` del
+  dispositivo. Límite de 20 MB y 5.000 canales por lista.
+- Cada lista aparece como fila propia en el inicio y como sección en la guía; sus canales usan
+  el mismo reproductor, favoritos, historial y diagnóstico.
+- **Actualizar** (listas por URL) conserva el diagnóstico de los enlaces que no cambiaron;
+  **Eliminar** borra la lista, sus canales y sus favoritos.
+- Se omiten URLs repetidas y contenido para adultos. Las listas propias nunca se tocan en la
+  sincronización mensual del catálogo.
+- Importá sólo listas que tengas derecho a usar: la app no provee ni verifica su contenido.
 
 ## Funciones
 
-- **Inicio premium**: fondo oscuro, acentos azul eléctrico/violeta, hero del canal enfocado con
-  "ahora / a continuación", carruseles con foco siempre visible. Siempre abre en el inicio,
+- **Diseño "Supernova"**: grafito profundo con un único acento cálido (ámbar → naranja nova),
+  foco blanco muy visible a distancia, íconos vectoriales, placas de logo iluminadas,
+  monogramas de color para canales sin logo, nuevo isotipo, ícono y banner de TV.
+- **Inicio**: fila destacada de canales de aire con el origen de cada señal, hero del canal
+  enfocado con "ahora / a continuación", carruseles con foco siempre visible. En celulares,
+  barra inferior (Inicio · Guía · Favoritos · Mis listas · Ajustes). Siempre abre en el inicio,
   nunca en el último canal.
-- **Secciones**: Continuar viendo, Mis favoritos, Argentina, Noticias, Deportes, Música,
+- **Secciones**: Canales de aire y noticias, Continuar viendo, Mis favoritos, Argentina, Noticias, Deportes, Música,
   Entretenimiento, Infantiles, Documentales, Internacionales, Todos, y un catálogo
   informativo de canales premium. Las categorías salen de los metadatos reales de iptv-org
   (`group-title`), no de adivinar por el nombre.
 - **Fuentes**: `countries/ar.m3u`, `regions/latam.m3u`, `index.country.m3u` e `index.m3u`
   (sólo para leer categorías). Deduplicación por `tvg-id` (o nombre + país), una URL nunca se
   asigna a dos canales, hasta 4 URLs alternativas por canal ordenadas por calidad/estabilidad.
-  Los canales para adultos se excluyen.
+  Se excluyen: canales para adultos, **señales de TV paga** (Disney, ESPN, HBO, TNT, Discovery,
+  AXN, TyC Sports…) y **enlaces servidos desde una IP suelta** (`http://IP:puerto/…`), típicos de
+  retransmisiones sin autorización. Con la copia incluida: 9.665 canales (166 de Argentina).
 - **Diagnóstico con 6 estados**: Disponible y reproducible · Pendiente de prueba ·
   Restricción geográfica · Requiere autenticación · Temporalmente inaccesible · No compatible.
   - Un HTTP 200 **no** alcanza: para HLS se baja la lista maestra, se elige la variante más
@@ -50,6 +105,8 @@ televisor. Los logos aparecen como iniciales porque ese entorno no tiene acceso 
     primeros 4 KB del último segmento. Sólo así (o con una reproducción real) se marca
     "Disponible".
   - Detecta DRM (claves distintas de AES-128) → "No compatible".
+  - Vivos de YouTube: se consulta la página pública `/channel/ID/live` (sin video) y oEmbed;
+    "Disponible" sólo si está en vivo **y** el canal permite insertarlo.
   - Sin solicitudes excesivas: 3 en paralelo, 1,5 s entre pedidos al mismo servidor,
     re-chequeo cada 7 días como mínimo, lotes limitados.
   - Cuando un canal se reproduce de verdad, queda registrado como verificado por reproducción.
@@ -59,7 +116,8 @@ televisor. Los logos aparecen como iniciales porque ese entorno no tiene acceso 
   resultado no cae a menos del 50 %. Favoritos e historial se preservan. Cada corrida queda
   registrada (fecha, resultado, nuevos/actualizados/retirados).
 - **Reproductor** Media3 ExoPlayer: HLS, indicador EN VIVO, Referer/User-Agent por canal,
-  3 reintentos con espera creciente (2/4/8 s) y luego URLs alternativas, mensajes de error
+  3 reintentos con espera creciente (2/4/8 s) y luego URLs alternativas (incluido el vivo
+  oficial de YouTube con su reproductor insertado), mensajes de error
   comprensibles, selección de calidad, imagen en modo FIT (proporción conservada).
 - **Navegación elegible** (recordada): **Modo A** barra inferior de canales, **Modo B** grilla
   con secciones y guía.
@@ -85,7 +143,8 @@ app/          UI Compose for TV, ViewModels, reproductor Media3, navegación
 core/model    Modelos puros (Channel, ChannelStatus, ChannelCategory, Programme…)
 core/iptv     M3U parser, validación de URL, normalización, deduplicación, sonda de streams,
               descargas con límite de tamaño y timeouts (OkHttp)
-core/data     Room (canales, favoritos, historial, EPG, registro de sincronización),
+core/data     Room (canales, listas propias, favoritos, historial, EPG, registro de sincronización;
+              migración automática 1 → 2 probada),
               DataStore (preferencias), WorkManager (sync mensual + diagnóstico), XMLTV
 ```
 
@@ -136,19 +195,22 @@ Alternativa sin computadora: subir la APK a la nube, abrirla con una app de arch
 (p. ej. "Downloader" o "File Commander") y permitir *instalar apps desconocidas* para esa app.
 La app aparece en la fila de aplicaciones con su banner.
 
-## Pruebas (48, todas pasan)
+## Pruebas (64, todas pasan)
 
-- `core:iptv` (22): importación M3U (atributos, comas, BOM, límites, EXTVLCOPT, x-tvg-url),
+- `core:iptv` (30): importación M3U (atributos, comas, BOM, límites, EXTVLCOPT, x-tvg-url),
   normalización, duplicados y exclusión de adultos, importador con fuentes caídas, sonda HLS
-  con MockWebServer (200 sin segmentos ≠ disponible, DRM, 401/403/451/404, timeouts).
-- `core:data` (12): favoritos (agregar/quitar/reordenar), sincronización (conserva catálogo
-  ante fallas, preserva favoritos y diagnósticos, no duplica, umbral de retiro), XMLTV.
-- `app` (9): mapeo de errores del reproductor y política de reintentos, navegación con control
-  remoto (foco inicial, ◀▶▲▼, pivote de filas), integración con el catálogo real incluido,
-  reproductor en Modo A y Modo B (apertura con OK, foco en el canal actual, Atrás).
-- `app`, celular (5): toque y toque prolongado en botones y tarjetas, inicio/guía/configuración/
-  favoritos en 411×891 dp, reproductor vertical (lista de canales, pantalla completa) y
-  horizontal (un toque abre la barra, tocar un canal lo sintoniza).
+  con MockWebServer (200 sin segmentos ≠ disponible, DRM, 401/403/451/404, timeouts),
+  canales oficiales primero y en orden con su logo, filtro de TV paga y de IPs sueltas,
+  sonda de vivos de YouTube (en vivo + insertable / no en vivo / inserción deshabilitada),
+  listas propias (orden, repetidos, adultos).
+- `core:data` (18): favoritos, sincronización (conserva catálogo ante fallas, preserva favoritos
+  y diagnósticos, no duplica, umbral de retiro, no toca listas propias), XMLTV, listas propias
+  (importar texto/URL, rechazar basura, actualizar conservando diagnóstico, eliminar con sus
+  favoritos), **migración de la base 1 → 2** sin pérdida de datos.
+- `app` (16): mapeo de errores del reproductor y reintentos, navegación con control remoto
+  (foco inicial en el primer canal de aire, pivote de filas), integración con el catálogo real
+  incluido, reproductor en Modo A y B, celular vertical/horizontal, toques, pantalla
+  "Mis listas IPTV" y guía de una lista propia.
 
 Las pruebas de UI corren en la JVM con Robolectric; **no** reemplazan una prueba en un
 televisor físico.
@@ -157,10 +219,15 @@ televisor físico.
 
 - **No se probó en un televisor ni en un celular físico, ni en emulador** (el entorno de desarrollo no tiene
   aceleración por hardware). La UI se verificó con pruebas Robolectric y capturas.
-- **0 canales verificados durante el desarrollo**: el entorno de compilación no tiene acceso a
-  los servidores de streaming. El estado real se obtiene en el dispositivo (diagnóstico
-  automático tras cada actualización, botón *Diagnosticar* y reproducción real). Hasta
-  entonces, los canales figuran como *Pendiente de prueba*.
+- **Verificado durante el desarrollo**: los 9 canales de aire y noticias (ver tabla), desde un
+  servidor fuera de Argentina. El resto del catálogo de iptv-org no se verificó desde aquí: su
+  estado real se obtiene en el dispositivo (diagnóstico automático, botón *Diagnosticar* y
+  reproducción real); hasta entonces figuran como *Pendiente de prueba*.
+- **Vivos de YouTube**: dependen de que el canal esté transmitiendo (a veces cortan la señal o
+  cambian de video) y de que el equipo tenga un **WebView** actualizado (Android System
+  WebView / Chrome). La reproducción con el reproductor insertado **no se probó en un equipo
+  real**; si falla, el botón *Abrir en YouTube* abre el vivo en la app de YouTube.
+- La señal HLS de El Trece no se pudo verificar (queda como alternativa a su vivo de YouTube).
 - **EPG**: las listas actuales de iptv-org no declaran `x-tvg-url`, por lo que la guía puede
   quedar vacía ("Sin guía disponible"). La app no inventa programación.
 - Se permite HTTP sin cifrar (`cleartext`) porque muchas señales locales sólo publican por HTTP.

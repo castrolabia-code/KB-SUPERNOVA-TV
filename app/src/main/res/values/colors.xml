@@ -1,5 +1,5 @@
 <resources>
-    <color name="kb_background">#FF06070D</color>
-    <color name="kb_blue">#FF2F7BFF</color>
-    <color name="kb_violet">#FF8B5CF6</color>
+    <color name="kb_background">#FF0A0B0F</color>
+    <color name="kb_accent">#FFFF7A2F</color>
+    <color name="kb_gold">#FFFFC23D</color>
 </resources>

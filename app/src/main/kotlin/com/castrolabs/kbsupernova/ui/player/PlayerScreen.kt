@@ -70,15 +70,19 @@ import com.castrolabs.kbsupernova.core.data.repo.NavigationMode
 import com.castrolabs.kbsupernova.core.model.Channel
 import com.castrolabs.kbsupernova.core.model.NowNext
 import com.castrolabs.kbsupernova.core.model.Programme
+import com.castrolabs.kbsupernova.core.model.YouTubeSource
 import com.castrolabs.kbsupernova.ui.components.CardShape
 import com.castrolabs.kbsupernova.ui.components.ChannelCard
 import com.castrolabs.kbsupernova.ui.components.ChannelLogo
 import com.castrolabs.kbsupernova.ui.components.KbButton
 import com.castrolabs.kbsupernova.ui.components.LiveBadge
 import com.castrolabs.kbsupernova.ui.components.StatusChip
+import com.castrolabs.kbsupernova.ui.components.SourceBadge
 import com.castrolabs.kbsupernova.ui.grid.GuideRow
 import com.castrolabs.kbsupernova.ui.home.NowNextLine
 import com.castrolabs.kbsupernova.ui.theme.KbColors
+import com.castrolabs.kbsupernova.ui.components.KbIcon
+import com.castrolabs.kbsupernova.ui.components.KbIcons
 import kotlinx.coroutines.delay
 
 enum class Overlay { NONE, INFO, BAR, GRID, QUALITY }
@@ -182,6 +186,7 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
                     auto = vm.isAutoQuality(),
                     onSelect = { vm.selectQuality(it); overlay = Overlay.NONE },
                     modifier = Modifier.align(Alignment.CenterEnd),
+                    youtube = vm.youtube.value != null,
                 )
             }
         }
@@ -231,7 +236,7 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
             }
             .focusable(),
     ) {
-        VideoSurface(vm, Modifier.fillMaxSize())
+        PlayerSurface(vm, Modifier.fillMaxSize())
 
         val ch = channel
         when (val s = state) {
@@ -303,6 +308,7 @@ fun PlayerScreen(initialKey: String, onExit: () -> Unit, vm: PlayerViewModel = v
                 auto = vm.isAutoQuality(),
                 onSelect = { vm.selectQuality(it); overlay = Overlay.INFO },
                 modifier = Modifier.align(Alignment.CenterEnd),
+                youtube = vm.youtube.value != null,
             )
         }
 
@@ -322,6 +328,19 @@ private fun Toast(text: String) {
         Box(
             Modifier.clip(RoundedCornerShape(12.dp)).background(KbColors.SurfaceHigh).padding(horizontal = 22.dp, vertical = 12.dp),
         ) { Text(text, color = KbColors.TextPrimary) }
+    }
+}
+
+/** Video de Media3 o, para los vivos oficiales publicados en YouTube, su reproductor insertado. */
+@Composable
+private fun PlayerSurface(vm: PlayerViewModel, modifier: Modifier) {
+    val live by vm.youtube.collectAsStateWithLifecycle()
+    val paused by vm.youtubePaused.collectAsStateWithLifecycle()
+    val current = live
+    if (current != null) {
+        YouTubeSurface(current, paused, onPlaying = vm::onYouTubePlaying, onError = vm::onYouTubeError, modifier = modifier)
+    } else {
+        VideoSurface(vm, modifier)
     }
 }
 
@@ -365,7 +384,7 @@ private fun PortraitPlayer(
     LaunchedEffect(index) { if (index > 2) listState.scrollToItem(index - 2) }
     Column(Modifier.fillMaxSize().background(KbColors.Background).testTag("player-root")) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).testTag("portrait-video")) {
-            VideoSurface(vm, Modifier.fillMaxSize())
+            PlayerSurface(vm, Modifier.fillMaxSize())
             if (state is PlayerUiState.Loading) {
                 Text(
                     "Conectando con ${channel?.name ?: "el canal"}…" + if (state.attempt > 0) " (reintento ${state.attempt} de 3)" else "",
@@ -394,11 +413,12 @@ private fun PortraitPlayer(
                         if (channel.number > 0) Text("${channel.number}", style = MaterialTheme.typography.titleMedium, color = KbColors.TextSecondary)
                         Text(channel.name, style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (channel.key in favorites) Text("★", color = KbColors.Warning, style = MaterialTheme.typography.titleLarge)
+                        if (channel.key in favorites) KbIcon(KbIcons.Star, KbColors.Accent2, size = 20.dp)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         StatusChip(channel.status)
-                        (videoInfo ?: channel.quality)?.let { Text(it, color = KbColors.ElectricBlueLight, style = MaterialTheme.typography.labelLarge) }
+                        SourceBadge(channel)
+                        (videoInfo ?: channel.quality)?.let { Text(it, color = KbColors.Info, style = MaterialTheme.typography.labelLarge) }
                         channel.countryCode?.let { Text(it.uppercase(), color = KbColors.TextMuted, style = MaterialTheme.typography.labelLarge) }
                     }
                     NowNextLine(nowNext)
@@ -446,9 +466,10 @@ private fun InfoPanel(channel: Channel, nowNext: NowNext, videoInfo: String?, is
                     LiveBadge()
                     if (channel.number > 0) Text("${channel.number}", style = MaterialTheme.typography.titleLarge, color = KbColors.TextSecondary)
                     Text(channel.name, style = MaterialTheme.typography.headlineMedium, color = KbColors.TextPrimary)
-                    if (isFavorite) Text("★", color = KbColors.Warning, style = MaterialTheme.typography.headlineSmall)
-                    (videoInfo ?: channel.quality)?.let { Text(it, color = KbColors.ElectricBlueLight, style = MaterialTheme.typography.labelLarge) }
+                    if (isFavorite) KbIcon(KbIcons.Star, KbColors.Accent2, size = 24.dp)
+                    (videoInfo ?: channel.quality)?.let { Text(it, color = KbColors.Info, style = MaterialTheme.typography.labelLarge) }
                     StatusChip(channel.status)
+                    SourceBadge(channel)
                 }
                 NowNextLine(nowNext)
             }
@@ -555,7 +576,7 @@ private fun GridOverlay(
 }
 
 @Composable
-private fun QualityPanel(options: List<QualityOption>, auto: Boolean, onSelect: (QualityOption?) -> Unit, modifier: Modifier) {
+private fun QualityPanel(options: List<QualityOption>, auto: Boolean, onSelect: (QualityOption?) -> Unit, modifier: Modifier, youtube: Boolean = false) {
     val focus = remember { FocusRequester() }
     val touch = LocalKbLayout.current.touch
     LaunchedEffect(Unit) { if (!touch) { delay(50); runCatching { focus.requestFocus() } } }
@@ -565,7 +586,9 @@ private fun QualityPanel(options: List<QualityOption>, auto: Boolean, onSelect: 
     ) {
         Text("Calidad de imagen", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
         KbButton("Automática", { onSelect(null) }, selected = auto, modifier = Modifier.focusRequester(focus))
-        if (options.isEmpty()) {
+        if (youtube) {
+            Text("En los vivos de YouTube la calidad la ajusta YouTube según tu conexión.", color = KbColors.TextSecondary)
+        } else if (options.isEmpty()) {
             Text("La señal ofrece una sola calidad.", color = KbColors.TextSecondary)
         }
         options.forEach { o -> KbButton(o.label, { onSelect(o) }, selected = !auto && o.selected) }
@@ -608,12 +631,17 @@ private fun ErrorPanel(
     ) {
         Text(info.title, style = if (layout.compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
             color = KbColors.TextPrimary)
-        if (channel != null) Text(channel.name, color = KbColors.ElectricBlueLight, style = MaterialTheme.typography.titleMedium)
+        if (channel != null) Text(channel.name, color = KbColors.AccentLight, style = MaterialTheme.typography.titleMedium)
         Text(info.message, color = KbColors.TextSecondary, style = MaterialTheme.typography.bodyLarge, maxLines = 4, overflow = TextOverflow.Ellipsis)
         StatusChip(info.status)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(top = 8.dp)) {
             KbButton("Reintentar", onRetry, icon = "↻", modifier = Modifier.focusRequester(focus))
+            val yt = channel?.youTubeChannelId()
+            if (yt != null) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                KbButton("Abrir en YouTube", { openExternal(context, YouTubeSource.watchUrl(yt)) }, icon = "▶")
+            }
             KbButton("Siguiente canal", onNext, icon = "▼")
             KbButton("Volver", onBack, icon = "←")
         }

@@ -14,6 +14,7 @@ import com.castrolabs.kbsupernova.ui.favorites.FavoritesScreen
 import com.castrolabs.kbsupernova.ui.grid.GridScreen
 import com.castrolabs.kbsupernova.ui.home.HomeScreen
 import com.castrolabs.kbsupernova.ui.intro.IntroScreen
+import com.castrolabs.kbsupernova.ui.lists.ListsScreen
 import com.castrolabs.kbsupernova.ui.player.PlayerScreen
 import com.castrolabs.kbsupernova.ui.settings.SettingsScreen
 import com.castrolabs.kbsupernova.ui.theme.KbColors
@@ -27,6 +28,7 @@ object Routes {
     const val PLAYER = "player/{key}"
     const val SETTINGS = "settings"
     const val FAVORITES = "favorites"
+    const val LISTS = "lists"
 
     fun grid(section: String = "all") = "grid?section=$section"
     fun player(key: String) = "player/" + URLEncoder.encode(key, "UTF-8")
@@ -47,6 +49,7 @@ fun KbNavHost() {
                 onOpenGrid = { nav.navigate(Routes.grid(it)) },
                 onOpenSettings = { nav.navigate(Routes.SETTINGS) },
                 onOpenFavorites = { nav.navigate(Routes.FAVORITES) },
+                onOpenLists = { nav.navigate(Routes.LISTS) },
             )
         }
         composable(Routes.GRID, arguments = listOf(navArgument("section") { type = NavType.StringType; defaultValue = "all" })) {
@@ -60,7 +63,12 @@ fun KbNavHost() {
             val key = URLDecoder.decode(it.arguments?.getString("key").orEmpty(), "UTF-8")
             PlayerScreen(initialKey = key, onExit = { nav.popBackStack() })
         }
-        composable(Routes.SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(onBack = { nav.popBackStack() }, onOpenLists = { nav.navigate(Routes.LISTS) })
+        }
+        composable(Routes.LISTS) {
+            ListsScreen(onBack = { nav.popBackStack() }, onOpenList = { nav.navigate(Routes.grid("list:$it")) })
+        }
         composable(Routes.FAVORITES) {
             FavoritesScreen(onBack = { nav.popBackStack() }, onPlay = { nav.navigate(Routes.player(it)) })
         }

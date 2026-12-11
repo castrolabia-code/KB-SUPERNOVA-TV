@@ -32,6 +32,8 @@ import com.castrolabs.kbsupernova.ui.components.ChannelLogo
 import com.castrolabs.kbsupernova.ui.components.ProgressLine
 import com.castrolabs.kbsupernova.ui.components.StatusDot
 import com.castrolabs.kbsupernova.ui.theme.KbColors
+import com.castrolabs.kbsupernova.ui.components.KbIcon
+import com.castrolabs.kbsupernova.ui.components.KbIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,12 +60,12 @@ fun GuideRow(
         modifier = modifier.touchClick(onClick, onLongClick).fillMaxWidth().height(if (compact) 72.dp else 76.dp),
         shape = ClickableSurfaceDefaults.shape(RowShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (isCurrent) KbColors.ElectricBlue.copy(alpha = 0.18f) else KbColors.Surface.copy(alpha = 0.75f),
+            containerColor = if (isCurrent) KbColors.Accent.copy(alpha = 0.18f) else KbColors.Surface.copy(alpha = 0.75f),
             focusedContainerColor = KbColors.SurfaceHigh,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(2.dp, KbColors.ElectricBlue), shape = RowShape),
+            focusedBorder = Border(BorderStroke(2.dp, KbColors.Accent), shape = RowShape),
         ),
     ) {
         if (compact) {
@@ -82,7 +84,7 @@ fun GuideRow(
             }
             Column(Modifier.width(260.dp).padding(start = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (isFavorite) Text("★", color = KbColors.Warning)
+                    if (isFavorite) KbIcon(KbIcons.Star, KbColors.Accent2, size = 16.dp)
                     Text(channel.name, style = MaterialTheme.typography.titleMedium, color = KbColors.TextPrimary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     StatusDot(channel.status)
@@ -114,7 +116,7 @@ private fun CompactGuideRow(channel: Channel, programmes: List<Programme>?, isFa
                 if (channel.number > 0) Text("${channel.number}", style = MaterialTheme.typography.labelLarge, color = KbColors.TextMuted)
                 Text(channel.name, style = MaterialTheme.typography.titleMedium, color = KbColors.TextPrimary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (isFavorite) Text("★", color = KbColors.Warning)
+                if (isFavorite) KbIcon(KbIcons.Star, KbColors.Accent2, size = 16.dp)
                 StatusDot(channel.status)
             }
             val current = programmes?.firstOrNull { it.isAiring(now) }

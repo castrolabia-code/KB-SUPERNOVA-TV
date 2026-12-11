@@ -50,7 +50,23 @@ class KbApplication : Application(), DataGraphOwner, SingletonImageLoader.Factor
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { dataGraph.httpClient })) }
+            .components {
+                add(
+                    OkHttpNetworkFetcherFactory(callFactory = {
+                        // Algunos servidores de logos (p. ej. Wikimedia) rechazan clientes sin identificación.
+                        dataGraph.httpClient.newBuilder()
+                            .addInterceptor { chain ->
+                                val req = chain.request()
+                                chain.proceed(
+                                    if (req.header("User-Agent") == null || req.header("User-Agent")!!.startsWith("okhttp")) {
+                                        req.newBuilder().header("User-Agent", com.castrolabs.kbsupernova.core.iptv.SafeHttp.USER_AGENT).build()
+                                    } else req,
+                                )
+                            }
+                            .build()
+                    }),
+                )
+            }
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.12).build() }
             .diskCache {
                 DiskCache.Builder()

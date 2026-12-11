@@ -1,10 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Isotipo KB SUPERNOVA TV: estrella nova con halo ámbar y órbita (zona segura del ícono adaptable). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#338B5CF6" android:pathData="M54,54m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0"/>
-    <path android:fillColor="#FF6FA4FF" android:pathData="M54,22 L58,54 L54,86 L50,54 Z"/>
-    <path android:fillColor="#FFB794FF" android:pathData="M22,54 L54,50 L86,54 L54,58 Z"/>
-    <path android:fillColor="#CCFFFFFF" android:pathData="M38,38 L56,52 L70,70 L52,56 Z"/>
-    <path android:fillColor="#CCFFFFFF" android:pathData="M70,38 L56,56 L38,70 L52,52 Z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M54,54m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"/>
+    <path android:pathData="M54,54m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="32">
+                <item android:offset="0" android:color="#99FF7A2F"/>
+                <item android:offset="0.55" android:color="#33FFC23D"/>
+                <item android:offset="1" android:color="#00FF7A2F"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#CCFFC23D" android:strokeWidth="1.6" android:fillColor="#00000000"
+        android:pathData="M54,54m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0"/>
+    <path android:pathData="M40,40 Q54,52 68,40 Q56,54 68,68 Q54,56 40,68 Q52,54 40,40 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="40" android:startY="40" android:endX="68" android:endY="68">
+                <item android:offset="0" android:color="#FFFFDF8A"/>
+                <item android:offset="1" android:color="#FFFF7A2F"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M54,27 Q57.2,50.8 81,54 Q57.2,57.2 54,81 Q50.8,57.2 27,54 Q50.8,50.8 54,27 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="27">
+                <item android:offset="0" android:color="#FFFFFFFF"/>
+                <item android:offset="0.3" android:color="#FFFFDF8A"/>
+                <item android:offset="0.65" android:color="#FFFFC23D"/>
+                <item android:offset="1" android:color="#FFFF7A2F"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,54m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0"/>
 </vector>

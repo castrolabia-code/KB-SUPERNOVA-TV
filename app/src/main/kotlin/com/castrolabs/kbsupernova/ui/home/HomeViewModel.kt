@@ -32,6 +32,8 @@ data class HomeSection(
     val subtitle: String? = null,
     /** Sección que abre la grilla completa (null si no aplica). */
     val gridSection: String? = null,
+    /** Fila destacada (tarjetas grandes con el origen de la señal). */
+    val featured: Boolean = false,
 )
 
 class HomeViewModel(private val graph: DataGraph, private val queue: PlaybackQueue) : ViewModel() {
@@ -51,9 +53,20 @@ class HomeViewModel(private val graph: DataGraph, private val queue: PlaybackQue
         ChannelCategory.DOCUMENTARY to "Documentales",
     )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val userListSections: Flow<List<HomeSection>> = graph.userLists.observeLists().flatMapLatest { lists ->
+        if (lists.isEmpty()) flowOf(emptyList())
+        else combine(lists.map { l ->
+            graph.userLists.observeChannels(l.id).map { HomeSection("list:${l.id}", l.name, it, "Mi lista IPTV", gridSection = "list:${l.id}") }
+        }) { it.toList() }
+    }
+
     val sections: StateFlow<List<HomeSection>> = run {
         val c = graph.catalog
         val flows: List<Flow<HomeSection>> = listOf(
+            c.observeOfficial().map {
+                HomeSection("official", "Canales de aire y noticias", it, "Señales oficiales de cada canal", featured = true)
+            },
             graph.history.observeRecent().map { HomeSection("continue", "Continuar viendo", it) },
             graph.favorites.observeFavorites().map { HomeSection("favorites", "Mis favoritos", it, gridSection = "favorites") },
             c.observeArgentina().map { HomeSection("ar", "Canales de Argentina", it, "Nacionales, provinciales y locales", "ar") },
@@ -63,7 +76,20 @@ class HomeViewModel(private val graph: DataGraph, private val queue: PlaybackQue
             c.observeInternational().map { HomeSection("intl", "Canales internacionales", it, gridSection = "intl") },
             c.observeAllPreview().map { HomeSection("all", "Todos los canales", it, gridSection = "all") },
         )
-        combine(flows) { it.toList() }.state(emptyList())
+        combine(combine(flows) { it.toList() }, userListSections) { base, lists ->
+            // Las listas propias van después de "Canales de Argentina".
+            val i = base.indexOfFirst { it.id == "ar" } + 1
+            base.take(i) + lists + base.drop(i)
+        }.state(emptyList())
+    }
+
+    init {
+        // Verifica ahora los canales de aire (son pocos) para mostrar su estado real en vivo.
+        val now = System.currentTimeMillis()
+        if (graph.liveChecksEnabled && now - lastOfficialCheck > 20 * 60_000L) {
+            lastOfficialCheck = now
+            viewModelScope.launch { runCatching { graph.diagnostics.checkOfficial() } }
+        }
     }
 
     private val focused = MutableStateFlow<Channel?>(null)
@@ -85,6 +111,8 @@ class HomeViewModel(private val graph: DataGraph, private val queue: PlaybackQue
     }
 
     companion object {
+        @Volatile private var lastOfficialCheck = 0L
+
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as KbApplication

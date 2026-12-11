@@ -22,7 +22,7 @@ class CatalogBuilderTest {
             "#EXTINF:-1 tvg-id=\"a24.AR@SD\" group-title=\"News\",A24",
             "http://a.example.com/a24.m3u8/", // misma URL que la primera, escrita distinto
         )
-        val channels = CatalogBuilder().build(listOf(
+        val channels = CatalogBuilder(official = emptyList()).build(listOf(
             PlaylistSource.INTERNATIONAL_BY_CATEGORY to all,
             PlaylistSource.ARGENTINA to ar,
         ))
@@ -45,7 +45,7 @@ class CatalogBuilderTest {
             "#EXTINF:-1 tvg-id=\"Two.ar\",Two",
             "https://same.example.com/live.m3u8",
         )
-        val channels = CatalogBuilder().build(listOf(PlaylistSource.ARGENTINA to list))
+        val channels = CatalogBuilder(official = emptyList()).build(listOf(PlaylistSource.ARGENTINA to list))
         assertThat(channels.map { it.name }).containsExactly("One")
     }
 
@@ -57,7 +57,7 @@ class CatalogBuilderTest {
             "#EXTINF:-1 tvg-id=\"\",CANAL RIO CUARTO [Not 24/7]",
             "https://x.example.com/2.m3u8",
         )
-        val channels = CatalogBuilder().build(listOf(PlaylistSource.ARGENTINA to list))
+        val channels = CatalogBuilder(official = emptyList()).build(listOf(PlaylistSource.ARGENTINA to list))
         assertThat(channels).hasSize(1)
         assertThat(channels[0].streamUrl).isEqualTo("https://x.example.com/1.m3u8") // la 24/7 gana
         assertThat(channels[0].alternateUrls).containsExactly("https://x.example.com/2.m3u8")
@@ -71,7 +71,7 @@ class CatalogBuilderTest {
             "#EXTINF:-1 tvg-id=\"G.ar\",G (480p)",
             "https://open.example.com/g.m3u8",
         )
-        val ch = CatalogBuilder().build(listOf(PlaylistSource.ARGENTINA to list)).single()
+        val ch = CatalogBuilder(official = emptyList()).build(listOf(PlaylistSource.ARGENTINA to list)).single()
         assertThat(ch.streamUrl).isEqualTo("https://open.example.com/g.m3u8")
         assertThat(ch.labels).doesNotContain(StreamLabel.GEO_BLOCKED)
         assertThat(ch.alternateUrls).containsExactly("https://geo.example.com/g.m3u8")
@@ -89,7 +89,7 @@ class CatalogBuilderTest {
             "#EXTINF:-1 tvg-id=\"Adult.us\" group-title=\"XXX\",Adult",
             "https://adult.example.com/1.m3u8",
         )
-        val channels = CatalogBuilder().build(listOf(
+        val channels = CatalogBuilder(official = emptyList()).build(listOf(
             PlaylistSource.INTERNATIONAL_BY_COUNTRY to byCountry,
             PlaylistSource.INTERNATIONAL_BY_CATEGORY to byCategory,
         ))
@@ -108,7 +108,7 @@ class CatalogBuilderTest {
             "#EXTINF:-1 tvg-id=\"Zeta.ar\",Zeta",
             "https://ar.example.com/z.m3u8",
         )
-        val channels = CatalogBuilder().build(listOf(
+        val channels = CatalogBuilder(official = emptyList()).build(listOf(
             PlaylistSource.INTERNATIONAL_BY_CATEGORY to intl,
             PlaylistSource.ARGENTINA to ar,
         ))

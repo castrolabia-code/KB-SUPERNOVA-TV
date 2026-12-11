@@ -50,6 +50,8 @@ import com.castrolabs.kbsupernova.core.model.Channel
 import com.castrolabs.kbsupernova.core.model.ChannelCategory
 import com.castrolabs.kbsupernova.core.model.Programme
 import com.castrolabs.kbsupernova.ui.components.KbButton
+import com.castrolabs.kbsupernova.ui.components.KbIcon
+import com.castrolabs.kbsupernova.ui.components.KbIcons
 import com.castrolabs.kbsupernova.ui.theme.KbColors
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -60,12 +62,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class GridSection(val id: String, val label: String)
 
 val GridSections = listOf(
     GridSection("all", "Todos"),
+    GridSection("official", "Aire y noticias"),
     GridSection("favorites", "Favoritos"),
     GridSection("ar", "Argentina"),
     GridSection("cat:news", "Noticias"),
@@ -91,6 +95,9 @@ class GridViewModel(private val graph: DataGraph, private val queue: PlaybackQue
             when {
                 q.length >= 2 -> c.search(q)
                 s == "favorites" -> graph.favorites.observeFavorites()
+                s == "official" -> c.observeOfficial()
+                s.startsWith("list:") -> s.removePrefix("list:").toLongOrNull()
+                    ?.let { graph.userLists.observeChannels(it) } ?: c.observeAll()
                 s == "ar" -> c.observeArgentina(limit = 2_000)
                 s == "intl" -> c.observeInternational(limit = 20_000)
                 s.startsWith("cat:") -> ChannelCategory.fromId(s.removePrefix("cat:"))
@@ -98,6 +105,11 @@ class GridViewModel(private val graph: DataGraph, private val queue: PlaybackQue
                 else -> c.observeAll()
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Secciones fijas más las listas IPTV importadas por el usuario. */
+    val sections: StateFlow<List<GridSection>> = graph.userLists.observeLists()
+        .map { lists -> GridSections + lists.map { GridSection("list:${it.id}", it.name) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GridSections)
 
     val favorites = graph.favorites.observeFavoriteKeys().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
@@ -140,6 +152,7 @@ fun GridScreen(
     val query by vm.query.collectAsStateWithLifecycle()
     val channels by vm.channels.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val sections by vm.sections.collectAsStateWithLifecycle()
     val programmes by vm.programmes.collectAsStateWithLifecycle()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
@@ -192,7 +205,7 @@ fun GridScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(GridSections, key = { it.id }) { s ->
+                items(sections, key = { it.id }) { s ->
                     KbButton(
                         s.label,
                         onClick = { vm.query.value = ""; vm.section.value = s.id },
@@ -213,7 +226,7 @@ fun GridScreen(
         ) {
             Text("Guía", style = MaterialTheme.typography.headlineMedium, color = KbColors.TextPrimary, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(GridSections, key = { it.id }) { s ->
+                items(sections, key = { it.id }) { s ->
                     KbButton(
                         s.label,
                         onClick = { vm.query.value = ""; vm.section.value = s.id },
@@ -241,7 +254,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
         modifier
             .clip(RoundedCornerShape(50))
             .background(if (focused) KbColors.SurfaceHigh else KbColors.Surface)
-            .then(if (focused) Modifier.background(KbColors.ElectricBlue.copy(alpha = 0.12f)) else Modifier)
+            .then(if (focused) Modifier.background(KbColors.Accent.copy(alpha = 0.12f)) else Modifier)
             .padding(horizontal = 22.dp, vertical = 12.dp),
     ) {
         val compact = LocalKbLayout.current.compact
@@ -250,11 +263,16 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
             onValueChange = { onChange(it.take(60)) },
             singleLine = true,
             textStyle = TextStyle(color = KbColors.TextPrimary, fontSize = if (compact) 16.sp else 18.sp),
-            cursorBrush = SolidColor(KbColors.ElectricBlue),
+            cursorBrush = SolidColor(KbColors.Accent),
             modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.testTag("search"),
             decorationBox = { inner ->
-                if (value.isEmpty()) Text("🔍  Buscar canal por nombre…", color = KbColors.TextMuted, fontSize = if (compact) 16.sp else 18.sp)
-                inner()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KbIcon(KbIcons.Search, if (focused) KbColors.Accent else KbColors.TextMuted, size = 20.dp)
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) Text("Buscar canal por nombre…", color = KbColors.TextMuted, fontSize = if (compact) 16.sp else 18.sp)
+                        inner()
+                    }
+                }
             },
         )
     }

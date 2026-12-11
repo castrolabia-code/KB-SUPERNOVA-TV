@@ -13,11 +13,14 @@ enum class ChannelStatus(val label: String) {
 /**
  * Qué tan profunda fue la verificación. Una respuesta HTTP 200 sobre la lista ([MANIFEST])
  * no implica reproducción: sólo [SEGMENTS] (segmentos multimedia descargables y códecs
- * compatibles) o [PLAYBACK] (el reproductor mostró imagen) permiten el estado PLAYABLE.
+ * compatibles), [PLAYBACK] (el reproductor mostró imagen) o, para señales oficiales en
+ * YouTube, [PLATFORM_LIVE] (YouTube informa la transmisión en vivo y permite insertarla)
+ * permiten el estado PLAYABLE.
  */
 enum class VerificationLevel(val label: String) {
     NONE("Sin verificar"),
     MANIFEST("Lista accesible"),
     SEGMENTS("Segmentos verificados"),
-    PLAYBACK("Reproducción confirmada");
+    PLAYBACK("Reproducción confirmada"),
+    PLATFORM_LIVE("En vivo confirmado por YouTube");
 }

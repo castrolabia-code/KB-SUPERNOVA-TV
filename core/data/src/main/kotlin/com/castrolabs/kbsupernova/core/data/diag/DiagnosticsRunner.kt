@@ -4,6 +4,10 @@ import com.castrolabs.kbsupernova.core.data.db.KbDatabase
 import com.castrolabs.kbsupernova.core.iptv.ProbeRequest
 import com.castrolabs.kbsupernova.core.iptv.StreamProbe
 import com.castrolabs.kbsupernova.core.iptv.UrlValidator
+import com.castrolabs.kbsupernova.core.iptv.ProbeResult
+import com.castrolabs.kbsupernova.core.data.db.ChannelEntity
+import com.castrolabs.kbsupernova.core.model.ChannelStatus
+import com.castrolabs.kbsupernova.core.model.YouTubeSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -44,16 +48,41 @@ class DiagnosticsRunner(
         candidates.map { channel ->
             async {
                 semaphore.withPermit {
-                    val model = channel.toModel()
-                    throttle(UrlValidator.hostOf(model.streamUrl) ?: "")
-                    val r = probe.probe(ProbeRequest(model.streamUrl, model.httpReferrer, model.httpUserAgent, model.labels))
-                    dao.updateStatus(channel.key, r.status.name, r.verification.name, clock(),
-                        "${r.detail} · ${r.elapsedMillis} ms")
+                    check(channel)
                     onProgress(done.incrementAndGet(), total)
                 }
             }
         }.awaitAll()
         total
+    }
+
+    /**
+     * Verifica ahora los canales de aire y noticias oficiales (son pocos). Si la señal
+     * principal falla prueba las alternativas oficiales (p. ej. el vivo de YouTube).
+     */
+    suspend fun checkOfficial(): Int = coroutineScope {
+        val list = db.channelDao().officialChannels()
+        list.map { async { semaphoreOfficial.withPermit { check(it) } } }.awaitAll()
+        list.size
+    }
+
+    private val semaphoreOfficial = Semaphore(3)
+
+    private suspend fun check(channel: ChannelEntity) {
+        val model = channel.toModel()
+        val urls = if (model.official) listOf(model.streamUrl) + model.alternateUrls else listOf(model.streamUrl)
+        var result: ProbeResult? = null
+        var usedIndex = 0
+        for ((i, url) in urls.withIndex()) {
+            throttle(UrlValidator.hostOf(url) ?: if (YouTubeSource.isYouTube(url)) "www.youtube.com" else "")
+            val r = probe.probe(ProbeRequest(url, model.httpReferrer, model.httpUserAgent, model.labels))
+            if (result == null || r.status == ChannelStatus.PLAYABLE) { result = r; usedIndex = i }
+            if (r.status == ChannelStatus.PLAYABLE) break
+        }
+        val r = result ?: return
+        val prefix = if (usedIndex > 0) "Señal alternativa ${usedIndex + 1}: " else ""
+        db.channelDao().updateStatus(channel.key, r.status.name, r.verification.name, clock(),
+            "$prefix${r.detail} · ${r.elapsedMillis} ms")
     }
 
     private suspend fun throttle(host: String) {

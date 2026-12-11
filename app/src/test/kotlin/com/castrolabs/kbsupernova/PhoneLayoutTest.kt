@@ -46,7 +46,7 @@ class PhoneLayoutTest {
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
-        runBlocking { app.dataGraph.seedFromBundleIfEmpty() }
+        runBlocking { app.dataGraph.liveChecksEnabled = false; app.dataGraph.seedFromBundleIfEmpty() }
     }
 
     private fun shot(name: String) {
@@ -156,6 +156,7 @@ class PhoneLandscapeTest {
     fun tapTogglesChannelBar() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         runBlocking {
+            app.dataGraph.liveChecksEnabled = false
             app.dataGraph.seedFromBundleIfEmpty()
             app.dataGraph.settings.setNavigationMode(NavigationMode.BAR)
         }

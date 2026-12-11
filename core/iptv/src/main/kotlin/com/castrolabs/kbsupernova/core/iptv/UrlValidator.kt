@@ -22,4 +22,12 @@ object UrlValidator {
     } catch (_: Exception) {
         null
     }
+
+    /** true si la URL apunta a una dirección IP literal (IPv4 o IPv6) en lugar de un dominio. */
+    fun isIpHost(value: String): Boolean {
+        val host = hostOf(value)?.trim('[', ']') ?: return false
+        return IPV4.matches(host) || (host.contains(':') && host.all { it.isLetterOrDigit() || it == ':' || it == '.' })
+    }
+
+    private val IPV4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
 }

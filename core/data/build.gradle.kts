@@ -16,6 +16,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    // Los esquemas exportados de Room se usan para probar las migraciones.
+    sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
 }
 
 ksp {
@@ -41,4 +43,5 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.work.testing)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.room.testing)
 }

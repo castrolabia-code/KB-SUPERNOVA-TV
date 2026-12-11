@@ -3,6 +3,7 @@ package com.castrolabs.kbsupernova.core.iptv
 import com.castrolabs.kbsupernova.core.model.ChannelStatus
 import com.castrolabs.kbsupernova.core.model.StreamLabel
 import com.castrolabs.kbsupernova.core.model.VerificationLevel
+import com.castrolabs.kbsupernova.core.model.YouTubeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -53,6 +54,8 @@ class StreamProbe(
     private val maxPlaylistBytes: Long = 512L * 1024,
     private val segmentProbeBytes: Int = 4096,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Base de YouTube (configurable para pruebas). */
+    private val youtubeBase: String = "https://www.youtube.com",
 ) {
     private val client = baseClient.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -67,6 +70,15 @@ class StreamProbe(
         fun result(status: ChannelStatus, level: VerificationLevel, detail: String) =
             ProbeResult(status, level, detail, clock() - start)
 
+        YouTubeSource.channelId(request.url)?.let { id ->
+            return@withContext try {
+                probeYouTube(id, ::result)
+            } catch (e: InterruptedIOException) {
+                result(ChannelStatus.UNREACHABLE, VerificationLevel.NONE, "YouTube: tiempo de espera agotado")
+            } catch (e: IOException) {
+                result(ChannelStatus.UNREACHABLE, VerificationLevel.NONE, "YouTube: error de red (${e.javaClass.simpleName})")
+            }
+        }
         if (!UrlValidator.isValidHttpUrl(request.url)) {
             return@withContext result(ChannelStatus.UNSUPPORTED, VerificationLevel.NONE, "URL inválida")
         }
@@ -91,6 +103,43 @@ class StreamProbe(
             result(ChannelStatus.UNREACHABLE, VerificationLevel.NONE, "Tiempo de espera agotado")
         } catch (e: IOException) {
             result(ChannelStatus.UNREACHABLE, VerificationLevel.NONE, "Error de red: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /**
+     * Señal oficial publicada en YouTube: consulta la página pública "/channel/ID/live"
+     * (sin descargar video) y luego oEmbed para confirmar que el dueño permite insertarla.
+     */
+    private fun probeYouTube(
+        channelId: String,
+        result: (ChannelStatus, VerificationLevel, String) -> ProbeResult,
+    ): ProbeResult {
+        val page = Request.Builder().url("$youtubeBase/channel/$channelId/live")
+            .header("User-Agent", DESKTOP_UA)
+            .header("Accept-Language", "es-AR,es;q=0.9")
+            .header("Cookie", "CONSENT=YES+1; SOCS=CAI")
+            .build()
+        val html = client.newCall(page).execute().use { r ->
+            if (!r.isSuccessful) {
+                return result(ChannelStatus.UNREACHABLE, VerificationLevel.NONE, "YouTube respondió HTTP ${r.code}")
+            }
+            String(readUpTo(r.body.byteStream(), MAX_YOUTUBE_PAGE), Charsets.UTF_8)
+        }
+        val videoId = liveVideoId(html)
+            ?: return result(ChannelStatus.UNREACHABLE, VerificationLevel.MANIFEST, "El canal no está transmitiendo en vivo ahora")
+        val oembed = Request.Builder()
+            .url("$youtubeBase/oembed?format=json&url=https://www.youtube.com/watch?v=$videoId")
+            .header("User-Agent", DESKTOP_UA)
+            .build()
+        return client.newCall(oembed).execute().use { r ->
+            when {
+                r.isSuccessful -> result(ChannelStatus.PLAYABLE, VerificationLevel.PLATFORM_LIVE,
+                    "YouTube: transmisión en vivo activa e insertable")
+                r.code == 401 || r.code == 403 -> result(ChannelStatus.UNSUPPORTED, VerificationLevel.PLATFORM_LIVE,
+                    "El canal no permite ver su vivo fuera de YouTube")
+                else -> result(ChannelStatus.PENDING, VerificationLevel.MANIFEST,
+                    "En vivo en YouTube; no se pudo confirmar la inserción (HTTP ${r.code})")
+            }
         }
     }
 
@@ -156,6 +205,17 @@ class StreamProbe(
     }
 
     companion object {
+        private const val MAX_YOUTUBE_PAGE = 3 * 1024 * 1024
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+        private val VIDEO_ID = Regex("\"videoId\":\"([\\w-]{11})\"")
+
+        /** Id del video en vivo si la página "/live" corresponde a una transmisión activa. */
+        fun liveVideoId(html: String): String? {
+            if (!html.contains("\"isLive\":true") && !html.contains("\"isLiveNow\":true")) return null
+            return VIDEO_ID.find(html)?.groupValues?.get(1)
+        }
+
         /** Traduce códigos HTTP de error a un estado. null si el código es exitoso. */
         fun httpFailure(code: Int, labels: Set<StreamLabel> = emptySet()): Pair<ChannelStatus, String>? = when (code) {
             in 200..299 -> null

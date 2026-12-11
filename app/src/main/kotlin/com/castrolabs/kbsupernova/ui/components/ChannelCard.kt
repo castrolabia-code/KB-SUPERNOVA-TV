@@ -45,6 +45,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.castrolabs.kbsupernova.core.model.Channel
 import com.castrolabs.kbsupernova.core.model.ChannelStatus
+import com.castrolabs.kbsupernova.core.model.YouTubeSource
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.castrolabs.kbsupernova.ui.theme.KbColors
 
 val CardShape = RoundedCornerShape(14.dp)
@@ -62,6 +65,8 @@ fun ChannelCard(
     isFavorite: Boolean = false,
     width: Dp = LocalKbLayout.current.cardWidth,
     onFocused: (() -> Unit)? = null,
+    /** Muestra el origen de la señal y si se verificó en vivo (fila de canales de aire). */
+    showSource: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(width)) {
@@ -80,17 +85,13 @@ fun ChannelCard(
             colors = CardDefaults.colors(containerColor = KbColors.Surface, focusedContainerColor = KbColors.SurfaceHigh),
             scale = CardDefaults.scale(focusedScale = 1.08f),
             border = CardDefaults.border(
-                border = Border(BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)), shape = CardShape),
-                focusedBorder = Border(BorderStroke(3.dp, KbColors.ElectricBlue), shape = CardShape),
+                border = Border(BorderStroke(1.dp, KbColors.Outline), shape = CardShape),
+                focusedBorder = Border(BorderStroke(3.dp, KbColors.Focus), shape = CardShape),
             ),
-            glow = CardDefaults.glow(focusedGlow = Glow(KbColors.Violet.copy(alpha = 0.55f), 14.dp)),
+            glow = CardDefaults.glow(focusedGlow = Glow(KbColors.Accent.copy(alpha = 0.45f), 16.dp)),
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(KbColors.SurfaceHigh, KbColors.Surface))),
-            ) {
-                ChannelLogo(channel, Modifier.fillMaxSize().padding(horizontal = width * 0.11f, vertical = width * 0.08f))
+            Box(Modifier.fillMaxSize().background(LogoTileBrush)) {
+                ChannelLogo(channel, Modifier.fillMaxSize().padding(horizontal = width * 0.12f, vertical = width * 0.09f))
                 Row(
                     Modifier.align(Alignment.TopStart).padding(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -98,7 +99,7 @@ fun ChannelCard(
                     if (channel.number > 0) NumberBadge(channel.number)
                 }
                 Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isFavorite) Text("★", color = KbColors.Warning, style = MaterialTheme.typography.labelLarge)
+                    if (isFavorite) KbIcon(KbIcons.Star, KbColors.Accent2, size = 15.dp)
                     StatusDot(channel.status)
                 }
             }
@@ -106,11 +107,26 @@ fun ChannelCard(
         Text(
             channel.name,
             modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp),
-            style = MaterialTheme.typography.titleSmall,
-            color = if (focused) KbColors.TextPrimary else KbColors.TextSecondary,
+            style = if (showSource) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+            color = if (focused || showSource) KbColors.TextPrimary else KbColors.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (showSource) {
+            Row(
+                Modifier.padding(top = 4.dp, start = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SourceBadge(channel)
+                when (channel.status) {
+                    ChannelStatus.PLAYABLE -> Text("En vivo ✓", style = MaterialTheme.typography.labelSmall, color = KbColors.Success)
+                    ChannelStatus.PENDING -> Unit
+                    else -> Text(channel.status.label, style = MaterialTheme.typography.labelSmall, color = KbColors.TextMuted,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
@@ -140,16 +156,31 @@ fun ChannelLogo(channel: Channel, modifier: Modifier = Modifier, requestSizePx: 
     )
 }
 
+/** Fondo de la placa del logo: centro iluminado y bordes oscuros, como un panel retroiluminado. */
+val LogoTileBrush = Brush.radialGradient(
+    listOf(Color(0xFF2C3140), Color(0xFF1A1D26), Color(0xFF13151C)),
+)
+
+/** Monograma de respaldo: color estable derivado del nombre, para distinguir canales sin logo. */
 @Composable
 private fun Initials(name: String, modifier: Modifier) {
     val initials = name.split(' ', '-', '.').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+    val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
+    val base = Color.hsl(hue, 0.55f, 0.42f)
+    val light = Color.hsl(hue, 0.65f, 0.62f)
     Box(modifier, contentAlignment = Alignment.Center) {
-        Text(
-            initials.ifEmpty { "TV" },
-            style = if (LocalKbLayout.current.compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
-            color = KbColors.ElectricBlueLight,
-            textAlign = TextAlign.Center,
-        )
+        Box(
+            Modifier.fillMaxHeight(0.82f).aspectRatio(1f).clip(RoundedCornerShape(22))
+                .background(Brush.linearGradient(listOf(light, base))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                initials.ifEmpty { "TV" },
+                style = if (LocalKbLayout.current.compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -174,6 +205,26 @@ fun statusColor(status: ChannelStatus): Color? = when (status) {
     ChannelStatus.GEO_BLOCKED -> KbColors.Warning
     ChannelStatus.AUTH_REQUIRED, ChannelStatus.UNSUPPORTED -> KbColors.Error
     ChannelStatus.UNREACHABLE -> KbColors.TextMuted
+}
+
+/** Etiqueta del origen de la señal de un canal oficial. */
+@Composable
+fun SourceBadge(channel: Channel, modifier: Modifier = Modifier) {
+    val youtube = YouTubeSource.isYouTube(channel.streamUrl)
+    val (text, color) = when {
+        youtube -> "YOUTUBE OFICIAL" to Color(0xFFFF4E45)
+        channel.official -> "SEÑAL OFICIAL" to KbColors.Accent2
+        channel.userListId != null -> "MI LISTA" to KbColors.Info
+        else -> return
+    }
+    Row(
+        modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.16f)).padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        KbIcon(if (youtube) KbIcons.Play else KbIcons.Verified, color, size = 11.dp)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = color)
+    }
 }
 
 @Composable

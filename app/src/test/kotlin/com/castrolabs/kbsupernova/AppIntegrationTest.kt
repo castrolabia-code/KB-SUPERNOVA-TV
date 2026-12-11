@@ -51,6 +51,7 @@ class AppIntegrationTest {
 
     private fun seed() = runBlocking {
         val graph = app.dataGraph
+        graph.liveChecksEnabled = false
         graph.seedFromBundleIfEmpty()
         graph
     }
@@ -69,7 +70,9 @@ class AppIntegrationTest {
         val total = runBlocking { graph.catalog.observeActiveCount().first() }
         val argentina = runBlocking { graph.catalog.observeArgentina(1_000).first() }
         val news = runBlocking { graph.catalog.observeCategory(ChannelCategory.NEWS, 10_000).first() }
-        println("KB_REPORT total=$total argentina=${argentina.size} news=${news.size}")
+        val official = runBlocking { graph.catalog.observeOfficial().first() }
+        println("KB_REPORT total=$total argentina=${argentina.size} news=${news.size} official=${official.size}")
+        println("KB_REPORT official=" + official.joinToString { "${it.number}:${it.name}" })
         ChannelCategory.entries.forEach { c ->
             val n = runBlocking { graph.catalog.observeCategory(c, 100_000).first().size }
             println("KB_REPORT category ${c.iptvId}=$n")
@@ -77,12 +80,16 @@ class AppIntegrationTest {
         assertThat(total).isGreaterThan(5_000)
         assertThat(argentina.size).isGreaterThan(100)
         assertThat(argentina.first().number).isEqualTo(1)
+        // Los canales de aire y noticias oficiales encabezan el catálogo con su logo incluido.
+        assertThat(official.map { it.name }).containsAtLeast("América TV", "El Nueve", "El Trece", "C5N", "TN", "A24").inOrder()
+        assertThat(official.first().number).isEqualTo(1)
+        assertThat(official.all { it.logoUrl!!.startsWith("file:///android_asset/logos/") }).isTrue()
         // Las categorías provienen de los metadatos reales: un canal de noticias declara "news".
         assertThat(news.all { ChannelCategory.NEWS in it.categories }).isTrue()
 
         runBlocking { graph.favorites.add(argentina[0].key); graph.favorites.add(argentina[3].key) }
         rule.setContent { KbTheme { HomeScreen({}, {}, {}, {}) } }
-        rule.waitUntil(20_000) { rule.onAllNodesWithTag("row:Canales de Argentina").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag("row:Canales de aire y noticias").fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("row:Mis favoritos").fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(1_000)
         shot("home")
@@ -91,9 +98,12 @@ class AppIntegrationTest {
             .firstOrNull()?.config?.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }
         fun rowTop(title: String) = rule.onAllNodesWithTag("row:$title").fetchSemanticsNodes().first().boundsInRoot.top
 
-        // Foco inicial: primer canal de la primera fila con contenido (Mis favoritos).
-        assertThat(focusedTag()).isEqualTo("card:" + argentina[0].key)
-        val listTop = rowTop("Mis favoritos")
+        // Foco inicial: primer canal de aire (primera fila con contenido).
+        assertThat(focusedTag()).isEqualTo("card:" + official[0].key)
+        val listTop = rowTop("Canales de aire y noticias")
+        rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        rule.mainClock.advanceTimeBy(500)
+        assertThat(rowTop("Mis favoritos")).isEqualTo(listTop)
         rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         rule.mainClock.advanceTimeBy(500)
         // La fila de Argentina pasa a ocupar la posición fija superior (desplazamiento con pivote).

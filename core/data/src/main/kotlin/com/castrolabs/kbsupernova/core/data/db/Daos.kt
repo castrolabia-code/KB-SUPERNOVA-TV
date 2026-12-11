@@ -10,13 +10,13 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChannelDao {
-    @Query("SELECT COUNT(*) FROM channels WHERE active = 1")
+    @Query("SELECT COUNT(*) FROM channels WHERE active = 1 AND sourceList IS NULL")
     suspend fun activeCount(): Int
 
-    @Query("SELECT COUNT(*) FROM channels WHERE active = 1")
+    @Query("SELECT COUNT(*) FROM channels WHERE active = 1 AND sourceList IS NULL")
     fun observeActiveCount(): Flow<Int>
 
-    @Query("SELECT `key`, streamUrl, alternateUrls, active, firstSeenAt, status, verification, lastCheckedAt, lastCheckDetail FROM channels")
+    @Query("SELECT `key`, streamUrl, alternateUrls, active, firstSeenAt, status, verification, lastCheckedAt, lastCheckDetail FROM channels WHERE sourceList IS NULL")
     suspend fun syncRows(): List<ChannelSyncRow>
 
     @Upsert
@@ -31,30 +31,51 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE `key` = :key")
     fun observeByKey(key: String): Flow<ChannelEntity?>
 
-    @Query("SELECT * FROM channels WHERE active = 1 AND number = :number LIMIT 1")
+    @Query("SELECT * FROM channels WHERE active = 1 AND sourceList IS NULL AND number = :number LIMIT 1")
     suspend fun byNumber(number: Int): ChannelEntity?
 
-    @Query("SELECT * FROM channels WHERE active = 1 ORDER BY number")
+    @Query("SELECT * FROM channels WHERE active = 1 AND sourceList IS NULL ORDER BY number")
     fun observeAll(): Flow<List<ChannelEntity>>
 
-    @Query("SELECT * FROM channels WHERE active = 1 AND status NOT IN ('UNSUPPORTED','AUTH_REQUIRED') ORDER BY number LIMIT :limit")
+    @Query("SELECT * FROM channels WHERE active = 1 AND official = 1 AND sourceList IS NULL ORDER BY number")
+    fun observeOfficial(): Flow<List<ChannelEntity>>
+
+    @Query("SELECT * FROM channels WHERE active = 1 AND official = 1 AND sourceList IS NULL ORDER BY number")
+    suspend fun officialChannels(): List<ChannelEntity>
+
+    @Query("SELECT * FROM channels WHERE sourceList = :listId ORDER BY number")
+    fun observeUserList(listId: Long): Flow<List<ChannelEntity>>
+
+    @Query("SELECT `key` FROM channels WHERE sourceList = :listId")
+    suspend fun userListKeys(listId: Long): List<String>
+
+    @Query("DELETE FROM channels WHERE sourceList = :listId")
+    suspend fun deleteUserList(listId: Long)
+
+    @Query("SELECT `key`, streamUrl, alternateUrls, active, firstSeenAt, status, verification, lastCheckedAt, lastCheckDetail FROM channels WHERE sourceList = :listId")
+    suspend fun syncRows(listId: Long): List<ChannelSyncRow>
+
+    @Query("DELETE FROM channels WHERE sourceList = :listId AND `key` NOT IN (:keep)")
+    suspend fun deleteUserListExcept(listId: Long, keep: List<String>)
+
+    @Query("SELECT * FROM channels WHERE active = 1 AND sourceList IS NULL AND status NOT IN ('UNSUPPORTED','AUTH_REQUIRED') ORDER BY number LIMIT :limit")
     fun observeAllPlayableFirst(limit: Int): Flow<List<ChannelEntity>>
 
     @Query(
-        "SELECT * FROM channels WHERE active = 1 AND (inArgentinaList = 1 OR countryCode = 'ar') " +
+        "SELECT * FROM channels WHERE active = 1 AND sourceList IS NULL AND (inArgentinaList = 1 OR countryCode = 'ar') " +
             "AND status NOT IN ('UNSUPPORTED','AUTH_REQUIRED') ORDER BY number LIMIT :limit",
     )
     fun observeArgentina(limit: Int): Flow<List<ChannelEntity>>
 
     @Query(
-        "SELECT * FROM channels WHERE active = 1 AND inArgentinaList = 0 AND (countryCode IS NULL OR countryCode != 'ar') " +
+        "SELECT * FROM channels WHERE active = 1 AND sourceList IS NULL AND inArgentinaList = 0 AND (countryCode IS NULL OR countryCode != 'ar') " +
             "AND status NOT IN ('UNSUPPORTED','AUTH_REQUIRED') ORDER BY CASE status WHEN 'PLAYABLE' THEN 0 ELSE 1 END, number LIMIT :limit",
     )
     fun observeInternational(limit: Int): Flow<List<ChannelEntity>>
 
     /** [pattern] tiene la forma "%,news,%". Argentina y Latinoamérica (por idioma) primero. */
     @Query(
-        "SELECT * FROM channels WHERE active = 1 AND categories LIKE :pattern " +
+        "SELECT * FROM channels WHERE active = 1 AND sourceList IS NULL AND categories LIKE :pattern " +
             "AND status NOT IN ('UNSUPPORTED','AUTH_REQUIRED') " +
             "ORDER BY CASE WHEN inArgentinaList = 1 OR countryCode = 'ar' THEN 0 " +
             "WHEN countryCode IN ('uy','cl','py','bo','pe','ec','co','ve','mx','es','cr','pa','gt','hn','sv','ni','do','cu','pr') THEN 1 ELSE 2 END, " +
@@ -107,6 +128,9 @@ interface FavoriteDao {
     @Query("DELETE FROM favorites WHERE channelKey = :key")
     suspend fun delete(key: String)
 
+    @Query("DELETE FROM favorites WHERE channelKey IN (:keys)")
+    suspend fun deleteAll(keys: List<String>)
+
     @Upsert
     suspend fun upsertAll(favorites: List<FavoriteEntity>)
 }
@@ -154,4 +178,22 @@ interface SyncLogDao {
 
     @Query("SELECT * FROM sync_log ORDER BY finishedAt DESC LIMIT :limit")
     suspend fun recent(limit: Int): List<SyncLogEntity>
+}
+
+@Dao
+interface UserPlaylistDao {
+    @Query("SELECT * FROM user_playlists ORDER BY addedAt")
+    fun observeAll(): Flow<List<UserPlaylistEntity>>
+
+    @Query("SELECT * FROM user_playlists WHERE id = :id")
+    suspend fun byId(id: Long): UserPlaylistEntity?
+
+    @Insert
+    suspend fun insert(entity: UserPlaylistEntity): Long
+
+    @androidx.room.Update
+    suspend fun update(entity: UserPlaylistEntity)
+
+    @Query("DELETE FROM user_playlists WHERE id = :id")
+    suspend fun delete(id: Long)
 }

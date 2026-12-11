@@ -21,6 +21,7 @@ class CatalogRepository(private val db: KbDatabase, private val clock: () -> Lon
     fun observeInternational(limit: Int = 120): Flow<List<Channel>> = channels.observeInternational(limit).models()
     fun observeCategory(category: ChannelCategory, limit: Int = 80): Flow<List<Channel>> =
         channels.observeByCategory("%,${category.iptvId},%", limit).models()
+    fun observeOfficial(): Flow<List<Channel>> = channels.observeOfficial().models()
     fun observeAll(): Flow<List<Channel>> = channels.observeAll().models()
     fun observeAllPreview(limit: Int = 60): Flow<List<Channel>> = channels.observeAllPlayableFirst(limit).models()
     fun observeChannel(key: String): Flow<Channel?> = channels.observeByKey(key).map { it?.toModel() }

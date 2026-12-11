@@ -74,7 +74,7 @@ class SettingsViewModel(private val graph: DataGraph) : ViewModel() {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)) {
+fun SettingsScreen(onBack: () -> Unit, onOpenLists: () -> Unit = {}, vm: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory)) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val latest by vm.latest.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
@@ -111,6 +111,13 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = viewModel(factory
                     }
                 }
                 Text(settings.navigationMode.description, color = KbColors.TextSecondary)
+            }
+        }
+        item {
+            Card("Mis listas IPTV") {
+                Text("Importá tus propias listas M3U por URL o desde un archivo.", color = KbColors.TextSecondary)
+                KbButton("Administrar mis listas", onOpenLists, vector = com.castrolabs.kbsupernova.ui.components.KbIcons.PlaylistAdd,
+                    modifier = Modifier.testTag("open-lists"))
             }
         }
         item {

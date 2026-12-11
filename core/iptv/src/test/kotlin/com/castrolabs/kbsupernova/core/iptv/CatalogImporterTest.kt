@@ -13,7 +13,7 @@ class CatalogImporterTest {
                 PlaylistSource.ARGENTINA -> "#EXTM3U\n#EXTINF:-1 tvg-id=\"A.ar\" group-title=\"News\",A\nhttps://a.example.com/a.m3u8\n"
                 else -> throw IOException("sin red")
             }
-        })
+        }, builder = CatalogBuilder(official = emptyList()))
         val result = importer.import()
         assertThat(result.channels.map { it.name }).containsExactly("A")
         assertThat(result.anySucceeded).isTrue()

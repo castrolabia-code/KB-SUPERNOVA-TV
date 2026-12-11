@@ -13,7 +13,7 @@ import com.castrolabs.kbsupernova.core.model.VerificationLevel
 
 @Entity(
     tableName = "channels",
-    indices = [Index("number"), Index("active"), Index("countryCode"), Index("tvgBaseId")],
+    indices = [Index("number"), Index("active"), Index("countryCode"), Index("tvgBaseId"), Index("sourceList")],
 )
 data class ChannelEntity(
     @PrimaryKey val key: String,
@@ -43,6 +43,12 @@ data class ChannelEntity(
     val active: Boolean,
     val firstSeenAt: Long,
     val updatedAt: Long,
+    /** Señal oficial curada (canales de aire y noticias). */
+    @ColumnInfo(defaultValue = "0") val official: Boolean = false,
+    /** Lista IPTV importada por el usuario a la que pertenece; null = catálogo público. */
+    val sourceList: Long? = null,
+    /** group-title declarado por la lista del usuario. */
+    val userGroup: String? = null,
 ) {
     fun toModel(): Channel = Channel(
         key = key,
@@ -63,6 +69,9 @@ data class ChannelEntity(
         verification = runCatching { VerificationLevel.valueOf(verification) }.getOrDefault(VerificationLevel.NONE),
         lastCheckedAt = lastCheckedAt,
         lastCheckDetail = lastCheckDetail,
+        official = official,
+        userListId = sourceList,
+        group = userGroup,
     )
 
     companion object {
@@ -90,6 +99,9 @@ data class ChannelEntity(
             active = true,
             firstSeenAt = firstSeenAt,
             updatedAt = now,
+            official = c.official,
+            sourceList = c.userListId,
+            userGroup = c.group,
         )
 
         fun baseId(tvgId: String?): String? = tvgId?.substringBefore('@')?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
@@ -133,6 +145,19 @@ data class SyncLogEntity(
     val sourcesFailed: Int,
     val message: String,
     @ColumnInfo(defaultValue = "manual") val trigger: String,
+)
+
+/** Lista IPTV importada por el usuario (por URL o desde un archivo). */
+@Entity(tableName = "user_playlists")
+data class UserPlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** URL de origen; null si se importó desde un archivo. */
+    val sourceUrl: String?,
+    val addedAt: Long,
+    val updatedAt: Long,
+    val channelCount: Int,
+    val lastError: String?,
 )
 
 /** Fila mínima usada para comparar el catálogo previo durante la sincronización. */

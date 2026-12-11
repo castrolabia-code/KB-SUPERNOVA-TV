@@ -58,6 +58,10 @@ import com.castrolabs.kbsupernova.ui.components.BrandWordmark
 import com.castrolabs.kbsupernova.ui.components.CardShape
 import com.castrolabs.kbsupernova.ui.components.ChannelLogo
 import com.castrolabs.kbsupernova.ui.components.KbButton
+import com.castrolabs.kbsupernova.ui.components.KbIcon
+import com.castrolabs.kbsupernova.ui.components.KbIcons
+import com.castrolabs.kbsupernova.ui.components.LogoTileBrush
+import com.castrolabs.kbsupernova.ui.components.SourceBadge
 import com.castrolabs.kbsupernova.ui.components.LiveBadge
 import com.castrolabs.kbsupernova.ui.components.ProgressLine
 import com.castrolabs.kbsupernova.ui.components.SectionRow
@@ -74,6 +78,7 @@ fun HomeScreen(
     onOpenGrid: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenLists: () -> Unit = {},
     vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val sections by vm.sections.collectAsStateWithLifecycle()
@@ -97,15 +102,16 @@ fun HomeScreen(
 
     Box(Modifier.fillMaxSize().background(KbColors.BackdropGradient)) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(onOpenGrid = { onOpenGrid("all") }, onOpenFavorites = onOpenFavorites, onOpenSettings = onOpenSettings)
+            TopBar(onOpenGrid = { onOpenGrid("all") }, onOpenFavorites = onOpenFavorites, onOpenSettings = onOpenSettings,
+                onOpenLists = onOpenLists)
             if (layout.compact) CompactIntro(total) else Hero(focused, nowNext, total, layout.touch)
 
             if (total == 0) {
-                EmptyCatalog()
+                EmptyCatalog(Modifier.weight(1f))
             } else if (sections.isEmpty()) {
                 // Las secciones todavía se están leyendo de la base local: no se dibuja la lista
                 // para que no quede anclada a un elemento posterior cuando lleguen.
-                Box(Modifier.fillMaxSize())
+                Box(Modifier.weight(1f).fillMaxWidth())
             } else {
                 val visible = sections.filter { it.channels.isNotEmpty() || it.id == "favorites" }
                 LaunchedEffect(visible.firstOrNull()?.channels?.firstOrNull()?.key) {
@@ -122,7 +128,7 @@ fun HomeScreen(
                 val firstRowId = visible.firstOrNull { it.channels.isNotEmpty() }?.id
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize().testTag("home-rows"),
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("home-rows"),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(if (layout.compact) 10.dp else 18.dp),
                 ) {
@@ -141,7 +147,7 @@ fun HomeScreen(
                                 },
                                 onChannelLongClick = { ch ->
                                     vm.toggleFavorite(ch) { added ->
-                                        toast = if (added) "★ ${ch.name} agregado a Mis favoritos" else "${ch.name} quitado de Mis favoritos"
+                                        toast = if (added) "${ch.name} agregado a Mis favoritos" else "${ch.name} quitado de Mis favoritos"
                                     }
                                 },
                                 onFocusChannel = { ch ->
@@ -151,11 +157,17 @@ fun HomeScreen(
                                     }
                                 },
                                 firstItemModifier = if (section.id == firstRowId) Modifier.focusRequester(firstCard) else Modifier,
+                                featured = section.featured,
                                 trailing = section.gridSection?.let { grid ->
                                     {
                                         SeeAllCard(
                                             label = if (section.id == "all" && total > 0) "Ver los $total canales" else "Ver todo",
-                                            onClick = { if (grid == "favorites") onOpenFavorites() else onOpenGrid(grid) },
+                                            onClick = {
+                                                when {
+                                                    grid == "favorites" -> onOpenFavorites()
+                                                    else -> onOpenGrid(grid)
+                                                }
+                                            },
                                         )
                                     }
                                 },
@@ -170,9 +182,19 @@ fun HomeScreen(
                     }
                 }
             }
+            if (layout.compact) {
+                BottomNav(
+                    onHome = { scope.launch { listState.animateScrollToItem(0) } },
+                    onGuide = { onOpenGrid("all") },
+                    onFavorites = onOpenFavorites,
+                    onLists = onOpenLists,
+                    onSettings = onOpenSettings,
+                )
+            }
         }
 
-        AnimatedVisibility(toast != null, Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(toast != null, Modifier.align(Alignment.BottomCenter).padding(bottom = if (layout.compact) 96.dp else 36.dp),
+            enter = fadeIn(), exit = fadeOut()) {
             Box(
                 Modifier.clip(RoundedCornerShape(12.dp)).background(KbColors.SurfaceHigh).padding(horizontal = 24.dp, vertical = 14.dp),
             ) { Text(toast.orEmpty(), color = KbColors.TextPrimary, style = MaterialTheme.typography.titleMedium) }
@@ -180,20 +202,57 @@ fun HomeScreen(
     }
 }
 
+/** Barra inferior para celulares: destinos principales a un toque del pulgar. */
 @Composable
-private fun TopBar(onOpenGrid: () -> Unit, onOpenFavorites: () -> Unit, onOpenSettings: () -> Unit) {
+private fun BottomNav(onHome: () -> Unit, onGuide: () -> Unit, onFavorites: () -> Unit, onLists: () -> Unit, onSettings: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(KbColors.BackgroundElevated)
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .testTag("bottom-nav"),
+        horizontalArrangement = Arrangement.SpaceAround,
+    ) {
+        NavItem("Inicio", KbIcons.Home, selected = true, onHome)
+        NavItem("Guía", KbIcons.Grid, selected = false, onGuide, Modifier.testTag("btn-grid"))
+        NavItem("Favoritos", KbIcons.Star, selected = false, onFavorites)
+        NavItem("Mis listas", KbIcons.PlaylistAdd, selected = false, onLists, Modifier.testTag("btn-lists"))
+        NavItem("Ajustes", KbIcons.Settings, selected = false, onSettings, Modifier.testTag("btn-settings"))
+    }
+}
+
+@Composable
+private fun NavItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit,
+                    modifier: Modifier = Modifier) {
+    val color = if (selected) KbColors.Accent else KbColors.TextSecondary
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).touchClick(onClick).padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(50)).background(if (selected) KbColors.Accent.copy(alpha = 0.16f) else Color.Transparent)
+                .padding(horizontal = 14.dp, vertical = 3.dp),
+        ) { KbIcon(icon, color, size = 22.dp) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+    }
+}
+
+@Composable
+private fun TopBar(onOpenGrid: () -> Unit, onOpenFavorites: () -> Unit, onOpenSettings: () -> Unit, onOpenLists: () -> Unit) {
     val layout = LocalKbLayout.current
     val small = layout.compact
     Row(
         Modifier.fillMaxWidth().padding(start = layout.hPad, end = layout.hPad, top = if (small) 12.dp else 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (small) BrandWordmark(markSize = 30.dp, titleSize = 17.sp) else BrandWordmark(markSize = 44.dp)
+        if (small) BrandWordmark(markSize = 32.dp, titleSize = 18.sp) else BrandWordmark(markSize = 46.dp)
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(if (small) 6.dp else 12.dp)) {
-            KbButton("Guía", onOpenGrid, icon = "▦", iconOnly = small, modifier = Modifier.testTag("btn-grid"))
-            KbButton("Favoritos", onOpenFavorites, icon = "★", iconOnly = small)
-            KbButton("Configuración", onOpenSettings, icon = "⚙", iconOnly = small, modifier = Modifier.testTag("btn-settings"))
+        // En celulares los destinos están en la barra inferior.
+        if (!small) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            KbButton("Guía", onOpenGrid, vector = KbIcons.Grid, modifier = Modifier.testTag("btn-grid"))
+            KbButton("Favoritos", onOpenFavorites, vector = KbIcons.Star)
+            KbButton("Mis listas", onOpenLists, vector = KbIcons.PlaylistAdd, modifier = Modifier.testTag("btn-lists"))
+            KbButton("Configuración", onOpenSettings, vector = KbIcons.Settings, iconOnly = true, modifier = Modifier.testTag("btn-settings"))
         }
     }
 }
@@ -229,15 +288,15 @@ private fun Hero(channel: Channel?, nowNext: NowNext, total: Int, touch: Boolean
             return@Row
         }
         Box(
-            Modifier.width(240.dp).height(135.dp).clip(CardShape)
-                .background(Brush.linearGradient(listOf(KbColors.SurfaceHigh, KbColors.Surface))),
+            Modifier.width(240.dp).height(135.dp).clip(CardShape).background(LogoTileBrush),
         ) { ChannelLogo(channel, Modifier.fillMaxSize().padding(18.dp)) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LiveBadge()
+                SourceBadge(channel)
                 if (channel.number > 0) Text("Canal ${channel.number}", color = KbColors.TextMuted, style = MaterialTheme.typography.labelLarge)
                 channel.countryCode?.let { Text(it.uppercase(), color = KbColors.TextMuted, style = MaterialTheme.typography.labelLarge) }
-                channel.quality?.let { Text(it, color = KbColors.ElectricBlueLight, style = MaterialTheme.typography.labelLarge) }
+                channel.quality?.let { Text(it, color = KbColors.Info, style = MaterialTheme.typography.labelLarge) }
                 StatusChip(channel.status)
             }
             Text(channel.name, style = MaterialTheme.typography.displaySmall, color = KbColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -278,15 +337,18 @@ private fun SeeAllCard(label: String, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.touchClick(onClick).width(w).height(w * 9 / 16),
         shape = CardDefaults.shape(CardShape),
-        colors = CardDefaults.colors(containerColor = KbColors.Surface.copy(alpha = 0.6f), focusedContainerColor = KbColors.ElectricBlue),
+        colors = CardDefaults.colors(
+            containerColor = KbColors.Surface.copy(alpha = 0.6f), focusedContainerColor = KbColors.Focus,
+            contentColor = KbColors.TextPrimary, focusedContentColor = KbColors.Background,
+        ),
         scale = CardDefaults.scale(focusedScale = 1.08f),
         border = CardDefaults.border(
-            border = Border(BorderStroke(1.dp, KbColors.ElectricBlue.copy(alpha = 0.4f)), shape = CardShape),
-            focusedBorder = Border(BorderStroke(3.dp, KbColors.VioletLight), shape = CardShape),
+            border = Border(BorderStroke(1.dp, KbColors.Outline), shape = CardShape),
+            focusedBorder = Border(BorderStroke(3.dp, KbColors.Accent), shape = CardShape),
         ),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("$label  ›", style = MaterialTheme.typography.titleMedium, color = KbColors.TextPrimary)
+            Text("$label  ›", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -300,8 +362,8 @@ private fun FavoritesHint(touch: Boolean) {
             Modifier.clip(RoundedCornerShape(14.dp)).background(KbColors.Surface.copy(alpha = 0.6f)).padding(20.dp),
         ) {
             Text(
-                if (touch) "Todavía no agregaste favoritos. Mantené presionado cualquier canal (o tocá ★ en el reproductor)."
-                else "Todavía no agregaste favoritos. Mantené presionado OK sobre cualquier canal (o usá ★ en el reproductor).",
+                if (touch) "Todavía no agregaste favoritos. Mantené presionado cualquier canal (o tocá Favorito en el reproductor)."
+                else "Todavía no agregaste favoritos. Mantené presionado OK sobre cualquier canal (o usá Favorito en el reproductor).",
                 color = KbColors.TextSecondary, style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -329,17 +391,17 @@ private fun PremiumRow(onFocused: () -> Unit, onInfo: (String) -> Unit) {
                     modifier = Modifier.touchClick(showInfo).width(layout.cardWidth).height(layout.cardWidth * 9 / 16)
                         .onFocusChanged { if (it.isFocused) onFocused() },
                     shape = CardDefaults.shape(CardShape),
-                    colors = CardDefaults.colors(containerColor = Color(0xFF15121F), focusedContainerColor = KbColors.SurfaceHigh),
+                    colors = CardDefaults.colors(containerColor = Color(0xFF16140F), focusedContainerColor = KbColors.SurfaceHigh),
                     scale = CardDefaults.scale(focusedScale = 1.06f),
                     border = CardDefaults.border(
-                        border = Border(BorderStroke(1.dp, KbColors.Violet.copy(alpha = 0.25f)), shape = CardShape),
-                        focusedBorder = Border(BorderStroke(3.dp, KbColors.Violet), shape = CardShape),
+                        border = Border(BorderStroke(1.dp, KbColors.Accent2.copy(alpha = 0.25f)), shape = CardShape),
+                        focusedBorder = Border(BorderStroke(3.dp, KbColors.Accent2), shape = CardShape),
                     ),
                 ) {
                     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Text(info.name, style = if (layout.compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                             color = KbColors.TextPrimary, maxLines = 2)
-                        Text("🔒 Requiere suscripción", style = MaterialTheme.typography.labelMedium, color = KbColors.VioletLight)
+                        Text("Requiere suscripción", style = MaterialTheme.typography.labelMedium, color = KbColors.Accent2Light)
                     }
                 }
             }
@@ -348,8 +410,8 @@ private fun PremiumRow(onFocused: () -> Unit, onInfo: (String) -> Unit) {
 }
 
 @Composable
-private fun EmptyCatalog() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun EmptyCatalog(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(12.dp))
             Text("Preparando el catálogo de canales…", style = MaterialTheme.typography.headlineSmall, color = KbColors.TextPrimary)
